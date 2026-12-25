@@ -21,6 +21,6 @@ export default function HomePage() {
   }
   return <div className="min-h-screen bg-background text-foreground">
     <Navbar />
-    <HomeManager key={user.id} userId={user.id} />
+    <div className="pb-20 md:pb-0"><HomeManager key={user.id} userId={user.id} /></div>
   </div>;
 }

@@ -62,6 +62,7 @@ export interface AdminUser {
     services_delivered: number | null;
     average_rating: number | null;
     is_online: boolean | null;
+    is_verified: boolean | null;
   } | null;
 }
 
@@ -136,6 +137,19 @@ export default function AdminClient({
     }
     toast({ title: `${u.full_name} ${u.is_banned ? "unbanned" : "banned"}` });
     router.refresh();
+  };
+
+  const toggleVerification = async (u: AdminUser) => {
+    if (!u.provider_details) return;
+    setProcessingId(u.id);
+    try {
+      const res=await fetch(`/api/admin/users/${u.id}`,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({is_verified:!u.provider_details.is_verified})});
+      const body=await res.json().catch(()=>({}));
+      if(!res.ok) throw new Error(body.error||"Verification update failed");
+      toast({title:u.provider_details.is_verified?"Verification removed":"Provider marked verified"});
+      router.refresh();
+    } catch(e:any){toast({title:"Verification failed",description:e.message,variant:"destructive"});}
+    finally{setProcessingId(null);}
   };
 
   const deleteUser = async (u: AdminUser) => {
@@ -240,7 +254,8 @@ export default function AdminClient({
                       {u.role === "provider" && u.provider_details && (
                         <div className="mt-1">
                           {u.provider_details.services_delivered ?? 0} jobs · ⭐{" "}
-                          {(u.provider_details.average_rating ?? 0).toFixed(1)}
+                          {Number(u.provider_details.average_rating ?? 0).toFixed(1)}
+                          <p>{u.provider_details.is_verified?"Verified professional":"Verification pending"}</p>
                         </div>
                       )}
                     </td>
@@ -257,6 +272,7 @@ export default function AdminClient({
                     </td>
                     <td className="py-3 px-4 text-right">
                       <div className="flex justify-end gap-1">
+                        {u.role==="provider"&&u.provider_details&&<Button size="sm" variant="outline" disabled={processingId===u.id||u.is_banned} onClick={()=>void toggleVerification(u)} aria-label={u.provider_details.is_verified?"Remove verification":"Verify provider"}><ShieldCheck className="h-4 w-4 me-1"/>{u.provider_details.is_verified?"Unverify":"Verify"}</Button>}
                         <Button
                           size="sm"
                           variant="ghost"

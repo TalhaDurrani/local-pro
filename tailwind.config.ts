@@ -11,9 +11,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['Space Grotesk', 'sans-serif'],
-        headline: ['Space Grotesk', 'sans-serif'],
-        urdu: ['Noto Nastaliq Urdu', 'serif'],
+        body: ['Manrope', 'sans-serif'],
+        headline: ['Manrope', 'sans-serif'],
+        urdu: ['Noto Sans Arabic', 'Noto Nastaliq Urdu', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {

@@ -1,96 +1,46 @@
-
 "use client";
-
-import { useEffect } from "react";
-import Navbar from "@/components/layout/Navbar";
-import { Button } from "@/components/ui/button";
-import { useAppContext } from "@/context/AppContext";
-import { Search, MapPin, Star, Shield, ArrowRight, Loader2 } from "lucide-react";
+import {useEffect,useState} from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-
-export default function Home() {
-  const { t, user, loading } = useAppContext();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!loading && user) {
-      router.push("/dashboard");
-    }
-  }, [user, loading, router]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="h-10 w-10 animate-spin text-accent" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-accent selection:text-accent-foreground">
-      <Navbar />
-      
-      {/* Hero Section */}
-      <section className="relative pt-20 pb-16 px-6 md:pt-32 md:pb-32 overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-full pointer-events-none opacity-20">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-accent/20 rounded-full blur-[120px]" />
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-accent/20 rounded-full blur-[120px]" />
-        </div>
-
-        <div className="max-w-4xl mx-auto text-center relative z-10 space-y-8">
-          <h1 className="text-4xl md:text-7xl font-headline font-bold text-foreground leading-tight tracking-tight">
-            {t.tagline}
-          </h1>
-          <p className="text-lg md:text-xl text-foreground/70 max-w-2xl mx-auto font-light leading-relaxed">
-            {t.homeDescription}
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-            <Button asChild size="lg" className="w-full sm:w-auto bg-accent text-accent-foreground hover:bg-accent/90 font-bold px-8 h-14 rounded-full text-lg shadow-xl shadow-accent/10">
-              <Link href="/auth?mode=signup">{t.signUp}</Link>
-            </Button>
-            <Button asChild variant="outline" size="lg" className="w-full sm:w-auto border-border text-foreground hover:bg-accent/10 h-14 rounded-full px-8 text-lg glass">
-              <Link href="/auth?mode=login">{t.logIn}</Link>
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      {/* Quick Stats / Features */}
-      <section className="px-6 pb-20">
-        <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="glass p-8 rounded-3xl border-border space-y-4 group hover:bg-accent/5 transition-all">
-            <div className="w-12 h-12 bg-accent/10 rounded-2xl flex items-center justify-center text-accent">
-              <Shield className="h-6 w-6" />
-            </div>
-            <h3 className="text-xl font-bold text-foreground">{t.securePayments}</h3>
-            <p className="text-foreground/60 font-light leading-relaxed">
-              {t.securePaymentsDesc}
-            </p>
-          </div>
-
-          <div className="glass p-8 rounded-3xl border-border space-y-4 group hover:bg-accent/5 transition-all">
-            <div className="w-12 h-12 bg-accent/10 rounded-2xl flex items-center justify-center text-accent">
-              <MapPin className="h-6 w-6" />
-            </div>
-            <h3 className="text-xl font-bold text-foreground">{t.smartMapping}</h3>
-            <p className="text-foreground/60 font-light leading-relaxed">
-              {t.smartMappingDesc}
-            </p>
-          </div>
-
-          <div className="glass p-8 rounded-3xl border-border space-y-4 group hover:bg-accent/5 transition-all">
-            <div className="w-12 h-12 bg-accent/10 rounded-2xl flex items-center justify-center text-accent">
-              <Star className="h-6 w-6" />
-            </div>
-            <h3 className="text-xl font-bold text-foreground">{t.topRatedPros}</h3>
-            <p className="text-foreground/60 font-light leading-relaxed">
-              {t.topRatedProsDesc}
-            </p>
-          </div>
-        </div>
-      </section>
-    </div>
-  );
+import {useRouter} from "next/navigation";
+import {AirVent,ArrowRight,CalendarCheck,CheckCircle2,Droplet,Home,MapPin,Search,ShieldCheck,Star,Wallet,Wrench,Zap,Clock,Users} from "lucide-react";
+import Navbar from "@/components/layout/Navbar";
+import {Button} from "@/components/ui/button";
+import {Card,CardContent} from "@/components/ui/card";
+import {Badge} from "@/components/ui/badge";
+import {useAppContext} from "@/context/AppContext";
+import {SERVICE_CATEGORIES,categoryLabel} from "@/lib/service-categories";
+export default function HomePage(){
+ const{user,loading,language}=useAppContext();const router=useRouter();const ur=language==="ur";const tr=(en:string,u:string)=>ur?u:en;
+ const[category,setCategory]=useState("Plumber");const[role,setRole]=useState<"customer"|"provider">("customer");const[step,setStep]=useState(0);
+ useEffect(()=>{if(!loading&&user)router.replace(user.role==="superadmin"?"/admin":"/dashboard");},[loading,user,router]);
+ const sampleSteps=role==="customer"?[tr("Choose a service","خدمت منتخب کریں"),tr("Compare providers","کاریگر دیکھیں"),tr("Track your booking","بکنگ دیکھیں"),tr("Confirm & save history","تصدیق اور ریکارڈ")]:[tr("Receive a request","درخواست وصول کریں"),tr("Accept & visit","قبول کریں اور جائیں"),tr("Submit service report","رپورٹ بھیجیں"),tr("Customer confirms","صارف تصدیق کرے")];
+ const selectedDisplay=categoryLabel(category,ur);
+ return <div className="min-h-screen bg-background"><Navbar/>
+ <main className="mx-auto max-w-6xl px-4 md:px-8 space-y-16 pb-12">
+ <section className="grid lg:grid-cols-2 gap-8 pt-10 lg:pt-20 items-center">
+ <div className="space-y-5"><Badge variant="secondary" className="gap-2 px-3 py-2"><MapPin className="h-4 w-4"/>{tr("Built for local services in Pakistan","پاکستان کی مقامی خدمات کے لیے")}</Badge>
+ <h1 className="text-4xl md:text-6xl font-headline font-bold leading-tight tracking-tight">{tr("Care for your home.","اپنے گھر کی دیکھ بھال کریں۔")} <span className="text-primary">{tr("Find the right help.","صحیح کاریگر تلاش کریں۔")}</span></h1>
+ <p className="text-muted-foreground text-lg max-w-xl">{tr("Discover local professionals, manage home maintenance, and keep every booking and repair record in one organized place.","مقامی کاریگر تلاش کریں، گھر کی سروس سنبھالیں اور ہر بکنگ اور مرمت کا ریکارڈ ایک جگہ رکھیں۔")}</p>
+ <div className="flex flex-wrap gap-3"><Button size="lg" asChild className="h-12"><Link href="#services">{tr("Explore services","خدمات دیکھیں")}<ArrowRight className="h-5 w-5 ms-2"/></Link></Button><Button variant="outline" size="lg" asChild className="h-12"><Link href="/auth?mode=signup">{tr("Create an account","اکاؤنٹ بنائیں")}</Link></Button><Button variant="ghost" size="lg" asChild><Link href="/auth?mode=login">{tr("Log in","لاگ اِن")}</Link></Button></div>
+ <p className="text-xs text-muted-foreground">{tr("Explore the experience first. Sign in only when you want to request a service or manage jobs.","پہلے ایپ دیکھیں۔ بکنگ یا کام سنبھالنے کے لیے لاگ اِن کریں۔")}</p></div>
+ <Card className="rounded-3xl overflow-hidden border-primary/15 bg-card shadow-lg"><CardContent className="p-5 md:p-7 space-y-4"><div className="flex items-center justify-between"><span className="text-sm font-bold flex items-center gap-2"><Home className="h-5 w-5 text-primary"/>{tr("My Home","میرا گھر")}</span><Badge variant="outline">{tr("Demo preview","نمونہ")}</Badge></div>
+ <div className="rounded-3xl bg-gradient-to-br from-[#123b32] to-[#27654e] p-6 text-white relative overflow-hidden min-h-[180px]"><Home className="absolute end-4 bottom-4 w-28 h-28 opacity-20"/><p className="text-sm text-emerald-100">{tr("Digital Home Manager","گھر کی دیکھ بھال")}</p><h2 className="text-3xl font-bold mt-2">{tr("Everything in one place.","سب کچھ ایک جگہ")}</h2><p className="text-sm mt-3 text-emerald-100">{tr("Equipment · Service history · Warranty · Reminders","آلات · مرمت · وارنٹی · یاد دہانی")}</p></div>
+ <div className="grid grid-cols-2 gap-3"><div className="border rounded-2xl p-4"><Wrench className="h-6 w-6 text-primary"/><p className="font-bold mt-2">{tr("Equipment record","آلات کا ریکارڈ")}</p><p className="text-xs text-muted-foreground">{tr("Register your appliances","اپنے آلات شامل کریں")}</p></div><div className="border rounded-2xl p-4"><CalendarCheck className="h-6 w-6 text-primary"/><p className="font-bold mt-2">{tr("Next service","اگلی سروس")}</p><p className="text-xs text-muted-foreground">{tr("Never miss maintenance","سروس کی یاد دہانی")}</p></div></div>
+ <Button asChild variant="outline" className="w-full"><Link href="#experience">{tr("Preview the workflow","طریقہ کار دیکھیں")}</Link></Button></CardContent></Card>
+ </section>
+ <section id="services" className="scroll-mt-24 space-y-5">
+ <div><p className="uppercase text-xs font-bold tracking-widest text-primary">{tr("Explore without signing in","لاگ اِن کے بغیر دیکھیں")}</p><h2 className="text-3xl font-bold font-headline mt-2">{tr("What do you need help with?","آپ کو کیا کام کروانا ہے؟")}</h2><p className="mt-2 text-muted-foreground">{tr("Choose a service category to see how booking works.","خدمت منتخب کر کے بکنگ کا طریقہ دیکھیں۔")}</p></div>
+ <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">{SERVICE_CATEGORIES.map((c,i)=>{const I=[Zap,Droplet,AirVent,Wrench,Wrench,Home,Star,Wrench,Zap,Home,Wrench,Home,ShieldCheck,Home,Users][i];return <button type="button" key={c.value} aria-pressed={category===c.value} onClick={()=>setCategory(c.value)} className={`p-4 text-start min-h-[94px] rounded-2xl border flex flex-col gap-3 bg-card ${category===c.value?"border-primary ring-1 ring-primary":"border-border"}`}><span className="rounded-xl bg-primary/10 text-primary p-2 w-fit"><I className="w-5 h-5"/></span><span className="font-semibold text-sm">{ur?c.ur:c.value}</span></button>})}</div>
+ <Card className="rounded-3xl bg-primary/5 border-primary/20"><CardContent className="p-5 md:p-7 flex flex-wrap justify-between gap-4 items-center"><div><p className="text-xs text-primary font-semibold">{tr("Selected category","منتخب خدمت")}</p><h3 className="text-xl font-bold">{selectedDisplay}</h3><p className="text-sm text-muted-foreground mt-2">{tr("After sign-in, compare matching professionals using location, availability, reviews and verification.","لاگ اِن کرنے کے بعد مقام، دستیابی، ریٹنگ اور تصدیق کے لحاظ سے کاریگر دیکھیں۔")}</p></div><Button asChild><Link href="/auth?mode=login">{tr("Log in to find providers","کاریگر تلاش کرنے کے لیے لاگ اِن")}</Link></Button></CardContent></Card>
+ </section>
+ <section id="experience" className="space-y-5 scroll-mt-24">
+ <h2 className="text-3xl font-headline font-bold">{tr("One platform, both sides.","ایک پلیٹ فارم، دونوں کے لیے۔")}</h2>
+ <div className="flex flex-wrap gap-2"><Button aria-pressed={role==="customer"} variant={role==="customer"?"default":"outline"} onClick={()=>{setRole("customer");setStep(0)}}>{tr("Customer preview","صارف کا نمونہ")}</Button><Button aria-pressed={role==="provider"} variant={role==="provider"?"default":"outline"} onClick={()=>{setRole("provider");setStep(0)}}>{tr("Provider preview","کاریگر کا نمونہ")}</Button></div>
+ <div className="grid lg:grid-cols-2 gap-4"><Card className="rounded-3xl"><CardContent className="p-6 space-y-4"><p className="text-xs text-muted-foreground">{tr("Interactive demonstration · No real booking","نمونہ · حقیقی بکنگ نہیں")}</p><div className="grid grid-cols-4 gap-1.5">{sampleSteps.map((v,i)=><button type="button" aria-label={v} aria-pressed={i===step} key={v} onClick={()=>setStep(i)} className={`h-2 rounded-full ${i<=step?"bg-primary":"bg-muted"}`}/>)}</div>
+ <div className="flex items-start gap-3 min-h-28"><span className="bg-primary/10 text-primary rounded-2xl p-3"><CheckCircle2 className="w-7 h-7"/></span><div><p className="text-sm text-muted-foreground">{tr("Step","مرحلہ")} {step+1}/4</p><h3 className="text-2xl font-bold">{sampleSteps[step]}</h3><p className="text-muted-foreground text-sm mt-2">{role==="customer"?tr("The same booking remains linked to your account and home equipment.","بکنگ آپ کے اکاؤنٹ اور گھر کے آلے کے ریکارڈ سے جڑی رہے گی۔"):tr("Customers confirm the service report before work is recorded as completed.","صارف کی تصدیق کے بعد کام مکمل ہوتا ہے۔")}</p></div></div><div className="flex justify-between gap-3"><Button variant="outline" onClick={()=>setStep(v=>Math.max(0,v-1))} disabled={step===0}>{tr("Previous","پچھلا")}</Button><Button onClick={()=>setStep(v=>(v+1)%4)}>{step===3?tr("Restart preview","دوبارہ"):tr("Next step","اگلا مرحلہ")}</Button></div></CardContent></Card>
+ <Card className="rounded-3xl"><CardContent className="p-6 space-y-4"><h3 className="text-lg font-bold">{role==="customer"?tr("For customers","صارفین کے لیے"):tr("For service professionals","کاریگروں کے لیے")}</h3>{(role==="customer"?[{icon:MapPin,text:tr("Nearby and city-based matching","قریب اور شہر سے تلاش")},{icon:ShieldCheck,text:tr("Verification and genuine booking reviews","تصدیق اور حقیقی جائزے")},{icon:Clock,text:tr("Booking progress and maintenance reminders","بکنگ اور یاد دہانی")},{icon:Wallet,text:tr("Confirmed service expenses and warranty history","تصدیق شدہ اخراجات اور وارنٹی")}]:[{icon:MapPin,text:tr("GPS location and availability controls","لوکیشن اور دستیابی")},{icon:CalendarCheck,text:tr("Incoming requests, route and job progress","درخواست، راستہ اور کام کی پیش رفت")},{icon:Wrench,text:tr("Work report, charges and warranty","کام رپورٹ، رقم اور وارنٹی")},{icon:Wallet,text:tr("Customer-confirmed service charges","صارف کی تصدیق شدہ رقم")}]).map(x=><div key={x.text} className="flex items-center gap-3"><x.icon className="w-6 h-6 text-primary shrink-0"/><p className="font-medium text-sm">{x.text}</p></div>)}<Button asChild className="w-full"><Link href="/auth?mode=signup">{role==="customer"?tr("Join as customer","صارف بنیں"):tr("Join as provider","کاریگر بنیں")}</Link></Button></CardContent></Card>
+ </div></section>
+ <section className="rounded-3xl bg-primary text-primary-foreground p-7 md:p-10 flex flex-wrap justify-between items-center gap-4"><div><h2 className="text-2xl font-bold">{tr("Ready to get started?","شروع کرنے کے لیے تیار؟")}</h2><p className="opacity-85 mt-2">{tr("Choose your role when creating an account.","اکاؤنٹ بناتے وقت اپنا کردار منتخب کریں۔")}</p></div><div className="flex gap-2"><Button variant="secondary" asChild><Link href="/auth?mode=signup">{tr("Sign up","اکاؤنٹ بنائیں")}</Link></Button><Button variant="outline" className="text-primary" asChild><Link href="/auth?mode=login">{tr("Log in","لاگ اِن")}</Link></Button></div></section>
+ <footer className="border-t border-border pt-6 text-sm text-muted-foreground flex flex-wrap justify-between gap-2"><strong>ProLocal</strong><span>{tr("Local services · English / اردو","مقامی خدمات · English / اردو")}</span><span>{tr("Preview only until sign-in","لاگ اِن سے پہلے نمونہ")}</span></footer>
+ </main></div>
 }

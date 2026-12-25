@@ -1,0 +1,93 @@
+/** Test-only browser scenario; run against tests/fixtures/mock-supabase.mjs.
+ * All identities, records and payment evidence are synthetic.
+ */
+import {chromium} from "playwright-core";
+import chromiumBin from "@sparticuz/chromium";
+import assert from "node:assert/strict";
+import {mkdir} from "node:fs/promises";
+const out=process.env.PROLOCAL_TEST_OUTPUT||"/tmp/prolocal-workflow-screens";
+await mkdir(out,{recursive:true});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||await chromiumBin.executablePath(),headless:true,args:chromiumBin.args});
+const base="http://127.0.0.1:9002";
+const idA="11111111-1111-4111-8111-111111111111",idP="33333333-3333-4333-8333-333333333333",idM="55555555-5555-4555-8555-555555555555";
+const encode=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
+async function signed(id,email,desktop=false){
+ const ctx=await browser.newContext({viewport:desktop?{width:1280,height:900}:{width:390,height:844},permissions:["geolocation"],geolocation:{latitude:31.7,longitude:74.2}});
+ const exp=Math.floor(Date.now()/1000)+3600;const token=encode({alg:"HS256",typ:"JWT"})+"."+encode({sub:id,role:"authenticated",aud:"authenticated",exp})+".ZmFrZQ";
+ const u={id,aud:"authenticated",role:"authenticated",email,app_metadata:{provider:"email",providers:["email"]},user_metadata:{},created_at:"2026-12-25T00:00:00Z"};
+ await ctx.addCookies([{name:"sb-127-auth-token",value:"base64-"+encode({access_token:token,token_type:"bearer",expires_in:3600,expires_at:exp,refresh_token:"fixture",user:u}),url:base}]);
+ const page=await ctx.newPage();page.on("pageerror",e=>console.error("PAGE ERROR",e.message));
+ return page;
+}
+const wait=async loc=>loc.waitFor({timeout:30000});
+const go=async(page,url)=>page.goto(base+url,{waitUntil:"domcontentloaded",timeout:90000});
+const groups=[];const logGroup=name=>{groups.push(name);console.log("PASS:",name);};
+try{
+ const publicPage=await browser.newPage({viewport:{width:390,height:844}});
+ await go(publicPage,"/");await wait(publicPage.getByRole("heading",{name:/Care for your home/}));
+ assert.ok(await publicPage.getByRole("link",{name:"Log in",exact:true}).first().isVisible());
+ await publicPage.getByRole("button",{name:"Plumber",exact:true}).click();
+ await wait(publicPage.getByRole("heading",{name:"Plumber",exact:true}));
+ await publicPage.getByRole("button",{name:"Provider preview",exact:true}).click();await publicPage.getByRole("button",{name:"Next step"}).click();await wait(publicPage.getByRole("heading",{name:"Accept & visit",exact:true}));
+ await publicPage.evaluate(()=>window.scrollTo(0,0));await publicPage.screenshot({path:out+"/01-public-landing.png"});logGroup("Public landing preview and both auth links");
+ await go(publicPage,"/home");await publicPage.waitForURL("**/auth?*",{timeout:30000});
+ const customer=await signed(idA,"a@test.local");
+ const provider=await signed(idP,"p@test.local");
+ await go(customer,"/dashboard");await wait(customer.getByRole("heading",{name:/Welcome/}));
+ await customer.getByRole("button",{name:"Urdu",exact:true}).click();await wait(customer.getByRole("heading",{name:/خوش آمدید/}));
+ await customer.evaluate(()=>window.scrollTo(0,0));await customer.screenshot({path:out+"/02-customer-urdu.png"});
+ await customer.getByRole("button",{name:"English",exact:true}).click();await wait(customer.getByRole("heading",{name:/Welcome/}));
+ await go(provider,"/dashboard");await wait(provider.getByRole("heading",{name:/Welcome/}));
+ await provider.getByRole("button",{name:"Update GPS",exact:true}).click();await wait(provider.getByText("GPS updated",{exact:true}));logGroup("Authenticated customer/provider dashboards, EN/UR language toggle and provider GPS");
+ await customer.getByRole("link",{name:"Set up my home",exact:true}).click();
+ try{await wait(customer.getByText("Create your home",{exact:true}));}catch(e){console.log("HOME DEBUG",await customer.locator("body").innerText());await customer.screenshot({path:out+"/home-error.png"});throw e;}await customer.getByLabel("Home name",{exact:true}).fill("Family Home");await customer.getByRole("button",{name:"Save home",exact:true}).click();await wait(customer.getByRole("heading",{name:"Family Home",exact:true}));
+ await customer.getByRole("button",{name:"Add equipment",exact:true}).click();await customer.getByLabel("Equipment name",{exact:true}).fill("Water motor");
+ await customer.getByLabel("Category",{exact:true}).selectOption("Plumbing");
+ const due=new Date();due.setDate(due.getDate()+5);await customer.getByLabel("Next service date",{exact:true}).fill(due.toISOString().slice(0,10));
+ await customer.getByRole("button",{name:"Save equipment",exact:true}).click();await wait(customer.getByRole("heading",{name:"Water motor",exact:true}));
+ await customer.getByRole("link",{name:"Book service",exact:true}).last().click();
+ await wait(customer.getByText("BOOKING FOR YOUR HOME",{exact:true}));
+ await customer.getByRole("button",{name:"Use my GPS",exact:true}).click();await wait(customer.getByText(/Searching updated GPS locations/));
+ await wait(customer.getByRole("heading",{name:"Ali",exact:true}));
+ await customer.getByRole("button",{name:"Verified only",exact:true}).click();await wait(customer.getByRole("heading",{name:"Ali",exact:true}));
+ await customer.getByRole("button",{name:"View profile",exact:true}).first().click();await wait(customer.getByRole("dialog"));await wait(customer.getByText("Recent reviews",{exact:true}));await customer.keyboard.press("Escape");
+ await customer.getByRole("button",{name:"Book service",exact:true}).first().click();await wait(customer.getByRole("dialog"));
+ await customer.getByRole("button",{name:"Water leak",exact:true}).click();
+ await customer.getByRole("button",{name:"Enter address",exact:true}).click();await customer.getByLabel("Service address",{exact:true}).fill("House 10, Example road");
+ await customer.getByRole("button",{name:"Send request",exact:true}).click();await wait(customer.getByText("Request sent",{exact:true}));logGroup("Home equipment, due date, GPS/filter match, public provider review, manual address booking");
+ await provider.getByRole("button",{name:"Refresh bookings",exact:true}).click();await wait(provider.getByText("Water leak",{exact:true}));
+ assert.equal(await provider.getByText("House 10, Example road",{exact:true}).count(),0);
+ await provider.evaluate(()=>window.scrollTo(0,0));await provider.screenshot({path:out+"/03-provider-dashboard.png"});
+ await provider.getByRole("button",{name:"Accept",exact:true}).click();await wait(provider.getByText("House 10, Example road",{exact:true}));
+ await provider.getByRole("button",{name:"Start job",exact:true}).click();await wait(provider.getByRole("button",{name:"Finish · report work",exact:true}));
+ await provider.getByRole("button",{name:"Finish · report work",exact:true}).click();await wait(provider.getByRole("dialog"));
+ await provider.getByRole("button",{name:"Replaced part",exact:true}).click();await provider.getByLabel("Actual charge (PKR)",{exact:true}).fill("1500");
+ await provider.getByRole("button",{name:"30 days",exact:true}).first().click();await provider.getByRole("button",{name:"90 days",exact:true}).last().click();
+ await provider.getByRole("button",{name:"Send report",exact:true}).click();await wait(provider.getByText("Waiting for customer confirmation",{exact:true}));
+ await customer.getByRole("button",{name:"Refresh bookings",exact:true}).click();await wait(customer.getByRole("button",{name:"Ask for correction",exact:true}));
+ await customer.getByRole("button",{name:"Ask for correction",exact:true}).click();await customer.getByRole("button",{name:"Wrong charge",exact:true}).click();await customer.getByRole("button",{name:"Send correction",exact:true}).click();
+ await provider.getByRole("button",{name:"Refresh bookings",exact:true}).click();await wait(provider.getByRole("button",{name:"Correct report",exact:true}));
+ await provider.getByRole("button",{name:"Correct report",exact:true}).click();await provider.getByLabel("Actual charge (PKR)",{exact:true}).fill("1200");await provider.getByRole("button",{name:"Send report",exact:true}).click();
+ await customer.getByRole("button",{name:"Refresh bookings",exact:true}).click();await wait(customer.getByRole("button",{name:"Confirm work",exact:true}));
+ await customer.getByRole("button",{name:"Confirm work",exact:true}).click();await wait(customer.getByRole("dialog"));await customer.getByRole("button",{name:"Yes, confirm",exact:true}).click();
+ await wait(customer.getByRole("button",{name:"Leave a review",exact:true}));
+ await customer.getByRole("button",{name:"Leave a review",exact:true}).click();await customer.getByRole("button",{name:"5 stars",exact:true}).click();await customer.getByRole("button",{name:"Submit review",exact:true}).click();await wait(customer.getByText("Review submitted",{exact:true}).last());
+ logGroup("Provider accepts, private address unlocked, starts, report submitted, customer correction, resubmission, confirmation and review");
+ await go(customer,"/home");await wait(customer.getByRole("heading",{name:"Family Home",exact:true}));
+ await wait(customer.getByText("Within warranty period",{exact:true}));await wait(customer.getByText("Replaced part",{exact:true}));
+ await customer.evaluate(()=>window.scrollTo(0,0));await customer.screenshot({path:out+"/04-my-home-confirmed.png"});
+ await customer.getByRole("link",{name:"Ask about warranty",exact:true}).click();await wait(customer.getByText("Warranty follow-up · previous provider",{exact:true}));
+ await wait(customer.getByRole("heading",{name:"Ali",exact:true}));await customer.getByRole("button",{name:"Book service",exact:true}).click();assert.match(await customer.getByLabel("What needs fixing?",{exact:true}).inputValue(),/Warranty follow-up/);await customer.keyboard.press("Escape");
+ logGroup("Confirmed home expense/history, active warranty and previous-provider follow-up");
+ const admin=await signed(idM,"m@test.local",true);
+ await go(admin,"/admin");await wait(admin.getByRole("heading",{name:"Platform operations",exact:true}));
+ await admin.screenshot({path:out+"/05-admin-overview.png"});
+ await admin.getByRole("button",{name:"Review payment",exact:true}).first().click();await admin.getByLabel("Manual decision").selectOption("reconciled");await admin.getByLabel("Evidence / receipt reference").fill("FIXTURE-RECEIPT-001");await admin.getByLabel(/I inspected the actual payment evidence/).check();await admin.getByRole("button",{name:"Save review",exact:true}).click();await wait(admin.getByText("Manually reconciled",{exact:true}));await wait(admin.getByText("pending",{exact:true}).first());
+ await admin.locator("#payments").scrollIntoViewIfNeeded();await admin.screenshot({path:out+"/06-admin-payments-reviewed.png"});
+ const providerTable=admin.locator("#users");await providerTable.scrollIntoViewIfNeeded();
+ const qRow=providerTable.getByRole("row").filter({hasText:"Hassan"});
+ await qRow.getByRole("button",{name:"Verify provider",exact:true}).click();await wait(qRow.getByRole("button",{name:"Remove verification",exact:true}));
+ logGroup("Admin overview, admin provider verification and manual payment review without changing transaction status");
+
+ console.log("Browser scenario groups:",groups.length);
+}finally{await browser.close();}

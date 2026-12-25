@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import Navbar from "@/components/layout/Navbar";
+import AdminOperations,{type AdminOperationData} from "@/components/admin/AdminOperations";
 import AdminClient, { type AdminUser } from "@/components/admin/AdminClient";
 import { ShieldAlert } from "lucide-react";
 
@@ -11,6 +12,9 @@ interface SearchParams {
   q?: string;
   role?: string;
   page?: string;
+  bookingPage?: string;
+  paymentPage?: string;
+  paymentStatus?: string;
 }
 
 const PAGE_SIZE = 25;
@@ -30,10 +34,10 @@ export default async function AdminPage({
 
   const { data: me } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, is_banned")
     .eq("id", user.id)
     .maybeSingle();
-  if (me?.role !== "superadmin") redirect("/dashboard");
+  if (me?.role !== "superadmin" || me.is_banned) redirect("/dashboard");
 
   let admin;
   try {
@@ -93,12 +97,12 @@ export default async function AdminPage({
   const ids = (profiles || []).map((p) => p.id as string);
   const detailsByProvider = new Map<
     string,
-    { category: string | null; services_delivered: number | null; average_rating: number | null; is_online: boolean | null }
+    { category: string | null; services_delivered: number | null; average_rating: number | null; is_online: boolean | null; is_verified: boolean | null }
   >();
   if (ids.length) {
     const { data: pdRows } = await admin
       .from("provider_details")
-      .select("provider_id, category, services_delivered, average_rating, is_online")
+      .select("provider_id, category, services_delivered, average_rating, is_online, is_verified")
       .in("provider_id", ids);
     ((pdRows as Array<Record<string, unknown>> | null) || []).forEach((r) =>
       detailsByProvider.set(r.provider_id as string, {
@@ -106,6 +110,7 @@ export default async function AdminPage({
         services_delivered: (r.services_delivered as number | null) ?? null,
         average_rating: (r.average_rating as number | null) ?? null,
         is_online: (r.is_online as boolean | null) ?? null,
+        is_verified:(r.is_verified as boolean | null) ?? false,
       }),
     );
   }
@@ -135,6 +140,35 @@ export default async function AdminPage({
     provider_details: detailsByProvider.get(p.id as string) ?? null,
   }));
 
+  const bookingPage=Math.max(1,Math.floor(Number(params.bookingPage)||1));
+  const paymentPage=Math.max(1,Math.floor(Number(params.paymentPage)||1));
+  const paymentStatus=["all","pending","success","completed","failed"].includes(params.paymentStatus||"")?params.paymentStatus!:"all";
+  let paymentQuery=admin.from("transactions").select("id,amount,status,transaction_type,created_at,sender_id,receiver_id,request_id",{count:"exact"}).order("created_at",{ascending:false}).range((paymentPage-1)*25,paymentPage*25-1);
+  if(paymentStatus!=="all")paymentQuery=paymentQuery.eq("status",paymentStatus);
+  const [customers,providers,verified,activeJobs,pendingPayments,transactions,bookings,payments,audit]=await Promise.all([
+    admin.from("profiles").select("id",{count:"exact",head:true}).eq("role","user"),
+    admin.from("profiles").select("id",{count:"exact",head:true}).eq("role","provider"),
+    admin.from("provider_details").select("provider_id",{count:"exact",head:true}).eq("is_verified",true),
+    admin.from("service_requests").select("id",{count:"exact",head:true}).in("status",["pending","accepted"]),
+    admin.from("transactions").select("id",{count:"exact",head:true}).eq("status","pending"),
+    admin.from("transactions").select("id",{count:"exact",head:true}),
+    admin.from("service_requests").select("id,status,created_at,seeker_id,provider_id",{count:"exact"}).order("created_at",{ascending:false}).range((bookingPage-1)*15,bookingPage*15-1),
+    paymentQuery,
+    admin.from("audit_log").select("id,action,target_type,target_id,created_at").order("created_at",{ascending:false}).limit(12),
+  ]);
+  const bookingRows=(bookings.data||[]) as unknown as AdminOperationData["bookings"];
+  const paymentRows=(payments.data||[]) as unknown as Omit<AdminOperationData["payments"][number],"review">[];
+  const peopleIds=[...new Set([...bookingRows.flatMap(b=>[b.seeker_id,b.provider_id]),...paymentRows.flatMap(p=>[p.sender_id,p.receiver_id])].filter((x):x is string=>!!x))];
+  const errors=[customers.error,providers.error,verified.error,activeJobs.error,pendingPayments.error,transactions.error,bookings.error,payments.error,audit.error].filter(Boolean).map(e=>e!.message);
+  let people:Record<string,string>={};
+  if(peopleIds.length){const p=await admin.from("profiles").select("id,full_name").in("id",peopleIds);if(p.error)errors.push(p.error.message);else people=Object.fromEntries(((p.data||[]) as unknown as {id:string;full_name:string}[]).map(v=>[v.id,v.full_name]));}
+  const reviewMap=new Map<string,AdminOperationData["payments"][number]["review"]>();
+  if(paymentRows.length){const r=await admin.from("payment_reconciliations").select("transaction_id,decision,evidence_reference,note,reviewed_at").in("transaction_id",paymentRows.map(p=>p.id));if(r.error)errors.push(r.error.message);else for(const v of (r.data||[]) as unknown as ({transaction_id:string}&NonNullable<AdminOperationData["payments"][number]["review"]>)[])reviewMap.set(v.transaction_id,v);}
+  const ops:AdminOperationData={
+    counts:{customers:customers.error?null:customers.count,providers:providers.error?null:providers.count,verified:verified.error?null:verified.count,activeJobs:activeJobs.error?null:activeJobs.count,pendingPayments:pendingPayments.error?null:pendingPayments.count,transactions:transactions.error?null:transactions.count},
+    bookings:bookingRows,bookingTotal:bookings.count??0,bookingPage,payments:paymentRows.map(p=>({...p,review:reviewMap.get(p.id)??null})),paymentTotal:payments.count??0,paymentPage,paymentStatus,people,audit:(audit.data||[]) as unknown as AdminOperationData["audit"],errors:[...new Set(errors)],
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -147,6 +181,8 @@ export default async function AdminPage({
             Manage every user on the platform. Actions here are audit-logged.
           </p>
         </header>
+        <AdminOperations data={ops}/>
+        <section id="users" className="scroll-mt-24 space-y-3"><h2 className="text-xl font-bold">User & provider management</h2>
         <AdminClient
           users={users}
           total={total ?? users.length}
@@ -154,7 +190,7 @@ export default async function AdminPage({
           pageSize={PAGE_SIZE}
           initialQuery={q ?? ""}
           initialRole={roleFilter ?? "all"}
-        />
+        /></section>
       </main>
     </div>
   );

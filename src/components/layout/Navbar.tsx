@@ -14,6 +14,9 @@ import {
   Settings,
   ShieldAlert,
   Home,
+  CalendarCheck,
+  Grid2X2,
+  Wallet,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -25,13 +28,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import EditProfileDialog from "@/components/dashboard/EditProfileDialog";
 import NotificationBell from "@/components/notifications/NotificationBell";
 
 export default function Navbar() {
   const { user, loading, language, setLanguage, theme, setTheme, t, logout } = useAppContext();
   const router = useRouter();
+  const path = usePathname();
+  const ur = language === "ur";
+  const tr = (en:string,u:string) => ur ? u : en;
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const handleLogout = async () => {
@@ -40,11 +46,12 @@ export default function Navbar() {
   };
 
   return (
+    <>
     <nav className="sticky top-0 z-50 w-full glass-dark py-3 px-4 md:px-8 flex items-center justify-between">
       <div className="flex items-center justify-start gap-8">
         <Link
           href={user ? "/dashboard" : "/"}
-          className="flex items-end justify-start gap-2 text-2xl font-bold tracking-tighter text-accent"
+          className="flex items-center justify-start gap-1.5 text-xl sm:text-2xl font-bold tracking-tighter text-foreground"
         >
           <Image
             src="/Pro-local.png"
@@ -54,7 +61,7 @@ export default function Navbar() {
             priority
             className="h-9 w-9 object-contain"
           />
-          <span className="hidden sm:inline">{t.appName}</span>
+          <span>ProLocal</span>
         </Link>
         <div className="hidden md:flex items-center gap-4">
           {user && (
@@ -65,7 +72,7 @@ export default function Navbar() {
               >
                 {t.dashboard}
               </Link>
-              {user.role === "user" && <Link href="/home" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">My Home</Link>}
+              {user.role === "user" && <Link href="/home" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">{tr("My Home","میرا گھر")}</Link>}
               {user.role === "superadmin" && (
                 <Link
                   href="/admin"
@@ -85,19 +92,16 @@ export default function Navbar() {
         <Button
           variant="ghost"
           size="icon"
+          className={user?"":"hidden sm:inline-flex"}
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           aria-label={theme === "dark" ? t.lightMode : t.darkMode}
         >
           {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setLanguage(language === "en" ? "ur" : "en")}
-          aria-label={language === "en" ? t.urdu : t.english}
-        >
-          <Globe className="h-4 w-4" />
-        </Button>
+        <div dir="ltr" className="flex items-center rounded-full border border-border bg-secondary/50 p-0.5" aria-label="Language">
+          <button type="button" aria-pressed={!ur} aria-label="English" onClick={()=>setLanguage("en")} className={`rounded-full px-2 py-1.5 text-xs font-bold ${!ur?"bg-primary text-primary-foreground":"text-primary"}`}>EN</button>
+          <button type="button" aria-pressed={ur} aria-label="Urdu" onClick={()=>setLanguage("ur")} className={`rounded-full px-2 py-1.5 text-xs font-bold ${ur?"bg-primary text-primary-foreground":"text-primary"}`}>اردو</button>
+        </div>
 
         {user ? (
           <>
@@ -127,10 +131,10 @@ export default function Navbar() {
                     {t.dashboard}
                   </Link>
                 </DropdownMenuItem>
-                {user.role === "user" && <DropdownMenuItem asChild><Link href="/home"><Home className="h-4 w-4 mr-2" /> My Home</Link></DropdownMenuItem>}
+                {user.role === "user" && <DropdownMenuItem asChild><Link href="/home"><Home className="h-4 w-4 mr-2" /> {tr("My Home","میرا گھر")}</Link></DropdownMenuItem>}
                 <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setSettingsOpen(true); }}>
                   <Settings className="h-4 w-4 mr-2" />
-                  Settings
+                  {tr("Settings","ترتیبات")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -146,15 +150,22 @@ export default function Navbar() {
           </>
         ) : !loading ? (
           <div className="flex items-center gap-2 ml-1">
-            <Button asChild variant="ghost" size="sm" className="hidden sm:flex">
+            <Button asChild variant="ghost" size="sm" className="flex px-2">
               <Link href="/auth?mode=login">{t.login}</Link>
             </Button>
-            <Button asChild size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90">
+            <Button asChild size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90 px-2">
               <Link href="/auth?mode=signup">{t.signUp}</Link>
             </Button>
           </div>
         ) : null}
       </div>
     </nav>
+    {user && user.role!=="superadmin" && (path==="/dashboard"||path==="/home")&&<nav aria-label="Mobile navigation" className="md:hidden fixed bottom-0 z-40 inset-x-0 border-t border-border bg-card px-2 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] grid grid-cols-4 shadow-xl">
+      <Link className="flex flex-col items-center gap-1 text-primary text-xs font-bold" href="/dashboard"><Home className="h-6 w-6"/>{tr("Home","گھر")}</Link>
+      <Link className="flex flex-col items-center gap-1 text-muted-foreground text-xs font-semibold" href={user.role==="provider"?"/dashboard#bookings":"/dashboard#services"}>{user.role==="provider"?<CalendarCheck className="h-6 w-6"/>:<Grid2X2 className="h-6 w-6"/>}{user.role==="provider"?tr("Jobs","کام"):tr("Services","خدمات")}</Link>
+      <Link className="flex flex-col items-center gap-1 text-muted-foreground text-xs font-semibold" href={user.role==="provider"?"/dashboard#earnings":"/dashboard#bookings"}>{user.role==="provider"?<Wallet className="h-6 w-6"/>:<CalendarCheck className="h-6 w-6"/>}{user.role==="provider"?tr("Earnings","حساب"):tr("Bookings","بکنگ")}</Link>
+      <button className="flex flex-col items-center gap-1 text-muted-foreground text-xs font-semibold" type="button" onClick={()=>setSettingsOpen(true)}><User className="h-6 w-6"/>{tr("Profile","پروفائل")}</button>
+    </nav>}
+    </>
   );
 }

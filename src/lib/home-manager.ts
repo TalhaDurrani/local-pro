@@ -24,7 +24,7 @@ export interface ServiceRecord {
 export interface EquipmentRequest {
   request_id: string;
   equipment_id: string;
-  request: { id: string; status: string; created_at: string } | null;
+  request: { id: string; status: string; created_at: string; provider_id: string } | null;
 }
 
 export function localDate(date = new Date()): string {
@@ -39,6 +39,6 @@ export function formatPkr(value: number): string {
   return new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", maximumFractionDigits: 2 }).format(value);
 }
 export const equipmentServiceCategory: Record<EquipmentCategory, string> = {
-  AC: "AC Technician", Electrical: "Electrician", "UPS / Solar": "Electrician",
-  Plumbing: "Plumber", Appliance: "Home Maintenance", Other: "Home Maintenance",
+  AC: "AC Technician", Electrical: "Electrician", "UPS / Solar": "UPS / Solar Technician",
+  Plumbing: "Plumber", Appliance: "Appliance Technician", Other: "Home Maintenance",
 };

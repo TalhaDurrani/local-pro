@@ -31,6 +31,11 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const redirectWithCookies = (url: URL) => {
+    const redirected=NextResponse.redirect(url);
+    for(const cookie of response.cookies.getAll())redirected.cookies.set(cookie);
+    return redirected;
+  };
   const path = request.nextUrl.pathname;
   const isProtected = PROTECTED_PREFIXES.some((p) => path.startsWith(p));
   const isAdmin = ADMIN_PREFIXES.some((p) => path.startsWith(p));
@@ -41,7 +46,7 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/auth";
     url.searchParams.set("mode", "login");
     url.searchParams.set("next", path);
-    return NextResponse.redirect(url);
+    return redirectWithCookies(url);
   }
 
   if (user) {
@@ -56,19 +61,19 @@ export async function middleware(request: NextRequest) {
       const url = request.nextUrl.clone();
       url.pathname = "/";
       url.search = "?banned=1";
-      return NextResponse.redirect(url);
+      return redirectWithCookies(url);
     }
 
-    if (isAdmin && profile?.role !== "superadmin") {
+    if ((isAdmin && profile?.role !== "superadmin") || (path.startsWith("/home") && profile?.role !== "user")) {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
-      return NextResponse.redirect(url);
+      return redirectWithCookies(url);
     }
 
     if (isAuthRoute) {
       const url = request.nextUrl.clone();
       url.pathname = profile?.role === "superadmin" ? "/admin" : "/dashboard";
-      return NextResponse.redirect(url);
+      return redirectWithCookies(url);
     }
   }
 

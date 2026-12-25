@@ -1,29 +1,33 @@
+@font-face{font-family:Manrope;src:url('/fonts/Manrope-Regular.woff') format('woff');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:Manrope;src:url('/fonts/Manrope-Bold.woff') format('woff');font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:'Noto Sans Arabic';src:url('/fonts/NotoSansArabic-Regular.woff') format('woff');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'Noto Sans Arabic';src:url('/fonts/NotoSansArabic-Bold.woff') format('woff');font-style:normal;font-weight:700;font-display:swap}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
+    --background: 48 25% 96%;
+    --foreground: 160 29% 13%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 160 29% 13%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 206 100% 36%;
+    --popover-foreground: 160 29% 13%;
+    --primary: 166 53% 15%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 218 30% 18%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 216 33% 97%;
-    --muted-foreground: 215 33% 42%;
-    --accent: 82 34% 27%;
+    --secondary: 149 45% 90%;
+    --secondary-foreground: 166 53% 15%;
+    --muted: 115 16% 92%;
+    --muted-foreground: 149 9% 38%;
+    --accent: 166 53% 15%;
     --accent-foreground: 0 0% 100%;
-    --destructive: 4 90% 58%;
+    --destructive: 7 65% 43%;
     --destructive-foreground: 0 0% 100%;
-    --border: 214 47% 90%;
-    --input: 214 47% 90%;
-    --ring: 215 84% 65%;
-    --radius: 0.75rem;
+    --border: 116 12% 87%;
+    --input: 116 12% 87%;
+    --ring: 155 31% 42%;
+    --radius: 1rem;
     color-scheme: light;
   }
 
@@ -63,17 +67,20 @@
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
   }
-  [dir="rtl"] {
-    font-family: 'Noto Nastaliq Urdu', serif;
+  html[dir="rtl"] body, html[dir="rtl"] .font-headline, html[dir="rtl"] .font-body {
+    font-family: 'Noto Sans Arabic', Manrope, Arial, sans-serif;
   }
+  html[dir="rtl"] h1,html[dir="rtl"] h2,html[dir="rtl"] h3{line-height:1.5}
+  html[dir="rtl"] button{line-height:1.5}
+
 }
 
 @layer components {
   .glass {
-    @apply bg-background/80 backdrop-blur-[16px] border border-border shadow-xl;
+    @apply bg-card/95 backdrop-blur-md border border-border shadow-sm;
   }
   .glass-dark {
-    @apply bg-background/70 backdrop-blur-[16px] border border-border shadow-xl;
+    @apply bg-background/95 backdrop-blur-md border-b border-border shadow-sm;
   }
 
   .leaflet-theme-popup .leaflet-popup-content-wrapper {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import {SERVICE_CATEGORIES} from "@/lib/service-categories";
 import { useAppContext } from "@/context/AppContext";
 import {
   Dialog,
@@ -33,7 +34,7 @@ interface Props {
 }
 
 export default function EditProfileDialog({ open, onOpenChange }: Props) {
-  const { user, refreshProfile, logout } = useAppContext();
+  const { user, refreshProfile, logout,language } = useAppContext();
   const router = useRouter();
 
   const [loading, setLoading] = useState(false);
@@ -126,7 +127,8 @@ export default function EditProfileDialog({ open, onOpenChange }: Props) {
       if (error) throw error;
 
       if (user.role === "provider" && category) {
-        await supabase.from("provider_details").update({ category }).eq("provider_id", user.id);
+        const {error:categoryError}=await supabase.from("provider_details").update({ category }).eq("provider_id", user.id);
+        if(categoryError) throw categoryError;
       }
       await refreshProfile();
       toast({ title: "Profile updated" });
@@ -170,13 +172,7 @@ export default function EditProfileDialog({ open, onOpenChange }: Props) {
     }
     setDeleting(true);
     try {
-      const { error: reAuthErr } = await supabase.auth.signInWithPassword({
-        email: user.email || "",
-        password: confirmPwd,
-      });
-      if (reAuthErr) throw new Error("Password is incorrect.");
-
-      const res = await fetch("/api/account", { method: "DELETE" });
+      const res = await fetch("/api/account", { method: "DELETE", headers:{"content-type":"application/json"},body:JSON.stringify({password:confirmPwd,fullName:confirmText.trim()}) });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error || "Unable to delete account.");
@@ -306,7 +302,10 @@ export default function EditProfileDialog({ open, onOpenChange }: Props) {
                 {user?.role === "provider" && (
                   <div className="space-y-2 pt-4 border-t">
                     <Label>Service Category</Label>
-                    <Input value={category} onChange={(e) => setCategory(e.target.value)} required />
+                    <select aria-label="Service category" className="h-11 w-full rounded-md border border-input bg-background p-2" value={category} onChange={e=>setCategory(e.target.value)} required>
+                    {category&&!SERVICE_CATEGORIES.some(c=>c.value===category)&&<option value={category}>{category}</option>}
+                    {SERVICE_CATEGORIES.map(c=><option value={c.value} key={c.value}>{language==="ur"?c.ur:c.value}</option>)}
+                    </select>
                   </div>
                 )}
                 <Button type="submit" disabled={loading} className="w-full font-bold mt-2">

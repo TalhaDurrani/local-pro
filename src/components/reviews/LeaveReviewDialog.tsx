@@ -30,7 +30,8 @@ export default function LeaveReviewDialog({
   providerId,
   providerName,
 }: Props) {
-  const { user } = useAppContext();
+  const { user,language } = useAppContext();
+  const tr=(en:string,ur:string)=>language==="ur"?ur:en;
   const [rating, setRating] = useState(5);
   const [hover, setHover] = useState(0);
   const [comment, setComment] = useState("");
@@ -65,8 +66,8 @@ export default function LeaveReviewDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Rate {providerName}</DialogTitle>
-          <DialogDescription>How was the service? Your rating helps other seekers.</DialogDescription>
+          <DialogTitle>{tr("Rate","ریٹنگ دیں")} {providerName}</DialogTitle>
+          <DialogDescription>{tr("How was the service? Your rating helps other seekers.","خدمت کیسی تھی؟ آپ کی ریٹنگ دوسروں کی مدد کرے گی۔")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="flex items-center justify-center gap-1 py-2">
@@ -92,14 +93,14 @@ export default function LeaveReviewDialog({
             })}
           </div>
           <Textarea
-            placeholder="Optional comment..."
+            placeholder={tr("Optional comment...","اختیاری تبصرہ...")}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             rows={3}
             maxLength={500}
           />
           <Button type="submit" disabled={submitting} className="w-full font-bold">
-            {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />} Submit review
+            {submitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />} {tr("Submit review","ریٹنگ بھیجیں")}
           </Button>
         </form>
       </DialogContent>

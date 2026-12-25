@@ -85,7 +85,11 @@ In the Supabase dashboard, open the **SQL editor** and run, **in order**:
 2. `supabase/migrations/0002_rls.sql`
 3. `supabase/migrations/0003_rls_fixes.sql`
 4. `supabase/migrations/0004_signup_location_required.sql`
-5. `supabase/migrations/0005_digital_home_manager.sql` (see [Digital Home Manager staging guide](docs/digital-home-manager.md))
+5. `supabase/migrations/0005_digital_home_manager.sql`
+6. `supabase/migrations/0006_secure_two_sided_workflow.sql`
+7. `supabase/migrations/0007_admin_reconciliation.sql`
+
+Read the [V2 release checklist](docs/two-sided-release.md) before deployment. Production builds require the readiness setting `PROLOCAL_SCHEMA_READY=0007` after verified migrations.
 
 What you get:
 
@@ -154,3 +158,7 @@ Both `dev` and `build` run `scripts/check-env.mjs` first.
 ## Digital Home Manager
 
 Customers can manage equipment, maintenance due dates, linked bookings, service records and costs from **Dashboard → My Home**. See the [staging and test guide](docs/digital-home-manager.md) before deploying this feature.
+
+## Unified Advanced V2
+
+The new customer/provider interfaces share full EN/Urdu functionality. Public home preview, nearby matching, service reports/confirmation, warranty records, provider verification, and transaction reconciliation are documented in [the release guide](docs/two-sided-release.md). Payment reconciliation is manual evidence-backed review, not gateway confirmation.

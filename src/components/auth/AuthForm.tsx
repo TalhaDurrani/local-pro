@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import {SERVICE_CATEGORIES} from "@/lib/service-categories";
 import { useAppContext } from "@/context/AppContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,7 +53,7 @@ export default function AuthForm() {
       setIsLogin(true);
     }
   }, [searchParams]);
-  const { t } = useAppContext();
+  const { t,language } = useAppContext();
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -222,22 +223,13 @@ export default function AuthForm() {
 
         if (error) throw error;
 
-        const next = searchParams.get("next") || "/dashboard";
+        const requestedNext=searchParams.get("next");
+        const next=requestedNext && ["/dashboard","/home","/admin","/onboarding"].includes(requestedNext) ? requestedNext : "/dashboard";
         toast({ title: t.welcomeBackTitle });
         router.refresh();
         router.replace(next);
       } else {
         if (!cleanPhone) throw new Error(t.validPhoneNumber);
-
-        const { data: existingPhone } = await supabase
-          .from('profiles')
-          .select('phone')
-          .eq('phone', cleanPhone)
-          .maybeSingle();
-
-        if (existingPhone) {
-          throw new Error("This phone number is already registered to another account.");
-        }
 
         const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
@@ -645,13 +637,9 @@ export default function AuthForm() {
               <Label className="text-foreground/70">{t.serviceCategory}</Label>
               <div className="relative">
                 <Briefcase className="absolute left-3 top-3 h-4 w-4 text-foreground/50" />
-                <Input
-                  placeholder={t.serviceCategory}
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="pl-10 bg-muted text-foreground border-border"
-                  required={!isLogin && role === 'provider'}
-                />
+                <select aria-label={t.serviceCategory} value={category} onChange={e=>setCategory(e.target.value)} required className="h-11 w-full rounded-md border border-border bg-background pl-10">
+                  <option value="">{t.serviceCategory}</option>{SERVICE_CATEGORIES.map(c=><option value={c.value} key={c.value}>{language==="ur"?c.ur:c.value}</option>)}
+                </select>
               </div>
             </div>
           )}
