@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
+import Link from "next/link";
+import { Home } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useAppContext } from "@/context/AppContext";
 import Navbar from "@/components/layout/Navbar";
@@ -55,8 +58,15 @@ export default function DashboardPage() {
           </div>
         ) : (
           <div className="space-y-10">
+            <section className="rounded-2xl border border-border bg-card p-5 flex flex-wrap gap-4 items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Home className="h-8 w-8 text-accent shrink-0" />
+                <div><h2 className="text-lg font-bold">Digital Home Manager</h2><p className="text-sm text-muted-foreground">Equipment, service history, expenses and reminders.</p></div>
+              </div>
+              <Button asChild><Link href="/home">My Home</Link></Button>
+            </section>
             <SeekerRequests />
-            <SeekerFeed />
+            <Suspense fallback={<Loader2 className="animate-spin" aria-label="Loading professionals" />}><SeekerFeed /></Suspense>
           </div>
         )}
       </main>

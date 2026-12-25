@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { equipmentServiceCategory, type EquipmentCategory } from "@/lib/home-manager";
 import { supabase } from "@/lib/supabase";
 import { useAppContext } from "@/context/AppContext";
 import useLocation from "@/hooks/useLocation";
@@ -56,6 +59,9 @@ const CATEGORIES = [
 
 export default function SeekerFeed() {
   const { user, location, setLocation } = useAppContext();
+  const equipmentId = useSearchParams().get("equipment");
+  const [bookingAsset, setBookingAsset] = useState<{id: string; name: string; category: EquipmentCategory} | null>(null);
+  const [equipmentError, setEquipmentError] = useState("");
   const { fetchLocation } = useLocation();
   const [providers, setProviders] = useState<Provider[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,6 +80,30 @@ const [cityOpen, setCityOpen] = useState(false);
   useEffect(() => {
     if (user?.city) setCityFilter(user.city);
   }, [user?.city]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setBookingAsset(null);
+    setEquipmentError("");
+    if (!equipmentId || !user?.id) return;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(equipmentId)) {
+      setEquipmentError("Equipment link is invalid.");
+      return;
+    }
+    void (async () => {
+      const { data, error } = await supabase.from("home_equipment").select("id,name,category")
+        .eq("id", equipmentId).eq("owner_id", user.id).eq("archived", false).maybeSingle();
+      if (cancelled) return;
+      if (error || !data) {
+        setEquipmentError("This equipment is unavailable. Return to My Home or make a normal booking.");
+        return;
+      }
+      const asset = data as {id: string; name: string; category: EquipmentCategory};
+      setBookingAsset(asset);
+      setCategoryFilter(equipmentServiceCategory[asset.category] || "all");
+    })();
+    return () => { cancelled = true; };
+  }, [equipmentId, user?.id]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 350);
@@ -199,6 +229,10 @@ const [cityOpen, setCityOpen] = useState(false);
 
   const handleRequestService = async (providerId: string, providerName: string) => {
     if (!user) return;
+    if (equipmentId && bookingAsset?.id !== equipmentId) {
+      toast({ title: "Equipment booking unavailable", description: "Return to My Home and select equipment again.", variant: "destructive" });
+      return;
+    }
 
     if (activeRequestProviderIds.has(providerId)) {
       toast({ title: "Request already active", description: `You already have a live request with ${providerName}.` });
@@ -226,13 +260,20 @@ const [cityOpen, setCityOpen] = useState(false);
 
     setRequestingId(providerId);
     try {
-      const { error } = await supabase.from("service_requests").insert({
-        seeker_id: user.id,
-        provider_id: providerId,
-        status: "pending",
-        seeker_lat: currentLocation.lat ?? null,
-        seeker_lng: currentLocation.lng ?? null,
-      });
+      const { error } = equipmentId
+        ? await supabase.rpc("book_home_equipment", {
+          p_equipment_id: equipmentId,
+          p_provider_id: providerId,
+          p_lat: currentLocation.lat,
+          p_lng: currentLocation.lng,
+        })
+        : await supabase.from("service_requests").insert({
+          seeker_id: user.id,
+          provider_id: providerId,
+          status: "pending",
+          seeker_lat: currentLocation.lat ?? null,
+          seeker_lng: currentLocation.lng ?? null,
+        });
       if (error) throw error;
       toast({ title: `Service request sent to ${providerName}!` });
     } catch (error: any) {
@@ -245,6 +286,16 @@ const [cityOpen, setCityOpen] = useState(false);
 
   return (
     <div className="space-y-6">
+      {equipmentId && <Card className="border-accent">
+        <CardContent className="p-4 space-y-2">
+          <p className="font-bold" role="status">{bookingAsset?.id === equipmentId ? `Booking service for ${bookingAsset.name}` : equipmentError || "Loading equipment..."}</p>
+          <p className="text-sm text-muted-foreground">This booking will be linked privately to your equipment history.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" asChild><Link href="/home">Back to My Home</Link></Button>
+            <Button size="sm" variant="ghost" asChild><Link href="/dashboard">Normal booking</Link></Button>
+          </div>
+        </CardContent>
+      </Card>}
       <div className="flex flex-col gap-4">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <h2 className="text-2xl font-headline font-bold text-foreground">Nearby Professionals</h2>
@@ -472,7 +523,7 @@ const [cityOpen, setCityOpen] = useState(false);
 
                     <Button
                       onClick={() => handleRequestService(provider.id, provider.full_name)}
-                      disabled={requestingId === provider.id || hasActiveRequest}
+                      disabled={requestingId === provider.id || hasActiveRequest || (!!equipmentId && bookingAsset?.id !== equipmentId)}
                       className="w-full font-bold"
                     >
                       {requestingId === provider.id ? (

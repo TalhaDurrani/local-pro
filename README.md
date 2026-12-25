@@ -83,6 +83,9 @@ In the Supabase dashboard, open the **SQL editor** and run, **in order**:
 
 1. `supabase/migrations/0001_hardening.sql`
 2. `supabase/migrations/0002_rls.sql`
+3. `supabase/migrations/0003_rls_fixes.sql`
+4. `supabase/migrations/0004_signup_location_required.sql`
+5. `supabase/migrations/0005_digital_home_manager.sql` (see [Digital Home Manager staging guide](docs/digital-home-manager.md))
 
 What you get:
 
@@ -147,3 +150,7 @@ Leaflet renders inside `src/components/provider/MapView.tsx`. The provider can p
 | `npm run typecheck` | `tsc --noEmit`                                           |
 
 Both `dev` and `build` run `scripts/check-env.mjs` first.
+
+## Digital Home Manager
+
+Customers can manage equipment, maintenance due dates, linked bookings, service records and costs from **Dashboard → My Home**. See the [staging and test guide](docs/digital-home-manager.md) before deploying this feature.

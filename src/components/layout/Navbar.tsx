@@ -13,6 +13,7 @@ import {
   Sun,
   Settings,
   ShieldAlert,
+  Home,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -64,6 +65,7 @@ export default function Navbar() {
               >
                 {t.dashboard}
               </Link>
+              {user.role === "user" && <Link href="/home" className="text-sm font-medium text-foreground/80 hover:text-foreground transition-colors">My Home</Link>}
               {user.role === "superadmin" && (
                 <Link
                   href="/admin"
@@ -125,6 +127,7 @@ export default function Navbar() {
                     {t.dashboard}
                   </Link>
                 </DropdownMenuItem>
+                {user.role === "user" && <DropdownMenuItem asChild><Link href="/home"><Home className="h-4 w-4 mr-2" /> My Home</Link></DropdownMenuItem>}
                 <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setSettingsOpen(true); }}>
                   <Settings className="h-4 w-4 mr-2" />
                   Settings
