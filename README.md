@@ -89,7 +89,7 @@ In the Supabase dashboard, open the **SQL editor** and run, **in order**:
 6. `supabase/migrations/0006_secure_two_sided_workflow.sql`
 7. `supabase/migrations/0007_admin_reconciliation.sql`
 
-Read the [V2 release checklist](docs/two-sided-release.md) before deployment. Production builds require the readiness setting `PROLOCAL_SCHEMA_READY=0007` after verified migrations.
+Read the [V2 release checklist](docs/two-sided-release.md) before deployment. Vercel production builds run an automatic read-only probe of the configured Supabase schema using the existing server-only key; no new environment variable is needed.
 
 What you get:
 
