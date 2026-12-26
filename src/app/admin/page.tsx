@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import Navbar from "@/components/layout/Navbar";
 import AdminOperations,{type AdminOperationData} from "@/components/admin/AdminOperations";
+import V3ExceptionCenter from "@/components/admin/V3ExceptionCenter";
 import AdminClient, { type AdminUser } from "@/components/admin/AdminClient";
 import { ShieldAlert } from "lucide-react";
 
@@ -67,7 +68,7 @@ export default async function AdminPage({
   let profilesQuery = admin
     .from("profiles")
     .select(
-      "id, full_name, email, phone, role, province, city, district, nearest_landmark, is_banned, subscription_end_date, created_at",
+      "id, full_name, email, phone, role, province, city, district, nearest_landmark, is_banned, deactivated_at, subscription_end_date, created_at",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })
@@ -134,6 +135,7 @@ export default async function AdminPage({
     district: (p.district as string | null) ?? null,
     nearest_landmark: (p.nearest_landmark as string | null) ?? null,
     is_banned: !!p.is_banned,
+    deactivated_at:(p.deactivated_at as string | null) ?? null,
     subscription_end_date: (p.subscription_end_date as string | null) ?? null,
     created_at: (p.created_at as string | null) ?? null,
     last_sign_in_at: lastSignInById.get(p.id as string) ?? null,
@@ -182,6 +184,7 @@ export default async function AdminPage({
           </p>
         </header>
         <AdminOperations data={ops}/>
+        <V3ExceptionCenter/>
         <section id="users" className="scroll-mt-24 space-y-3"><h2 className="text-xl font-bold">User & provider management</h2>
         <AdminClient
           users={users}

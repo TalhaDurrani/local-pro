@@ -1,8 +1,10 @@
+import {isSameOriginMutation} from "@/lib/request-origin";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function DELETE(request: Request) {
+  if(!isSameOriginMutation(request))return NextResponse.json({error:"Invalid request origin"},{status:403});
   const supabase = await createClient();
   const {
     data: { user },
@@ -26,11 +28,11 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 
-  const { error: deleteErr } = await admin.auth.admin.deleteUser(user.id);
+  const { error: deleteErr } = await admin.rpc("deactivate_service_account",{p_actor:user.id,p_target:user.id} as never);
   if (deleteErr) {
-    return NextResponse.json({ error: deleteErr.message }, { status: 500 });
+    return NextResponse.json({ error: deleteErr.message }, { status: 400 });
   }
 
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({scope:"global"});
   return NextResponse.json({ ok: true });
 }

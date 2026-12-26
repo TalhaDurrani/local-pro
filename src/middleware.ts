@@ -39,7 +39,7 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isProtected = PROTECTED_PREFIXES.some((p) => path.startsWith(p));
   const isAdmin = ADMIN_PREFIXES.some((p) => path.startsWith(p));
-  const isAuthRoute = AUTH_ROUTES.some((p) => path.startsWith(p));
+  const isAuthRoute = AUTH_ROUTES.includes(path);
 
   if (!user && isProtected) {
     const url = request.nextUrl.clone();
@@ -73,6 +73,7 @@ export async function middleware(request: NextRequest) {
     if (isAuthRoute) {
       const url = request.nextUrl.clone();
       url.pathname = profile?.role === "superadmin" ? "/admin" : "/dashboard";
+      url.searchParams.delete("mode"); url.searchParams.delete("next"); url.searchParams.delete("role");
       return redirectWithCookies(url);
     }
   }
@@ -81,5 +82,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|api/push/dispatch|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

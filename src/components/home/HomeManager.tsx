@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EQUIPMENT_CATEGORIES, type Equipment, type EquipmentCategory, type EquipmentRequest, type ServiceRecord, formatPkr, localDate, reminderStatus } from "@/lib/home-manager";
 import { toast } from "@/hooks/use-toast";
+import FamilySharing from "@/components/home/FamilySharing";
 
 const blankEquipment = { name: "", category: "AC" as EquipmentCategory, brand_model: "", purchase_date: "", warranty_until: "", next_service_date: "" };
 const blankRecord = () => ({ service_date: localDate(), description: "", cost_pkr: "", warranty_until: "", next_service_date: "", request_id: "" });
@@ -183,8 +184,10 @@ export default function HomeManager({ userId }: { userId: string }) {
         <div className={fieldClass + " flex-1"}><Label htmlFor="home-name">{tr("Home name","گھر کا نام")}</Label><Input id="home-name" required maxLength={80} value={homeName} onChange={e => setHomeName(e.target.value)} placeholder="e.g. Family Home" /></div>
         <Button type="submit" disabled={busy || !homeName.trim()}>{busy ? tr("Saving...","محفوظ ہو رہا ہے") : tr("Save home","گھر محفوظ کریں")}</Button>
       </form>
-      <p className="text-xs text-muted-foreground mt-3">{tr("No extra address is required. Your house and equipment records are visible only to your account.","اضافی پتہ درکار نہیں۔ آپ کے گھر اور آلات کا مکمل ریکارڈ نجی ہے۔")}</p>
+      <p className="text-xs text-muted-foreground mt-3">{tr("No extra address is required. Your records remain private unless you explicitly authorize limited family sharing.","اضافی پتہ درکار نہیں۔ آپ کے ریکارڈ نجی ہیں، سوائے محدود رسائی کی آپ کی اجازت کے۔")}</p>
     </CardContent></Card> : null}
+
+    <FamilySharing hasHome={!!home} userId={userId} />
 
     {home && !error && <>
       <section className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">

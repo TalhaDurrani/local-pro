@@ -12,7 +12,7 @@ function fake(failing = "") {
 }
 test("checks all required tables without requesting rows", async () => {
   const client = fake(); await verifyReleaseSchema(env, client.create);
-  assert.equal(client.calls.length, 8);
+  assert.equal(client.calls.length, 19);
 });
 test("missing target schema stops deployment", async () => {
   const client = fake("payment_reconciliations");

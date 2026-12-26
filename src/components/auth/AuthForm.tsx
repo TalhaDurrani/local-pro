@@ -39,21 +39,29 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import {authCallbackUrl,normalizePakistanMobile,postAuthPath,validCategory} from "@/lib/auth-flow";
 
 export default function AuthForm() {
   const searchParams = useSearchParams();
   const initialMode = searchParams.get("mode") === "signup" ? false : true;
   const [isLogin, setIsLogin] = useState(initialMode);
+  const [forgot,setForgot]=useState(searchParams.get("mode")==="forgot");
+  const [confirmationPending,setConfirmationPending]=useState(false);
 
   useEffect(() => {
     const mode = searchParams.get("mode");
+    setForgot(mode==="forgot");
+    if(mode==="signup"){setRole(searchParams.get("role")==="provider"?"provider":"seeker");setCategory(validCategory(searchParams.get("category"))||"");}
     if (mode === "signup") {
       setIsLogin(false);
-    } else if (mode === "login") {
+    } else if (mode === "login" || mode === "forgot") {
       setIsLogin(true);
     }
   }, [searchParams]);
   const { t,language } = useAppContext();
+  const tr=(en:string,ur:string)=>language==="ur"?ur:en;
+  const placeNames:Record<string,string>={"Punjab":"پنجاب","Sindh":"سندھ","Khyber Pakhtunkhwa":"خیبر پختونخوا","Balochistan":"بلوچستان","Islamabad Capital Territory":"اسلام آباد","Azad Kashmir":"آزاد کشمیر","Gilgit-Baltistan":"گلگت بلتستان","Lahore":"لاہور","Sheikhupura":"شیخوپورہ","Faisalabad":"فیصل آباد","Rawalpindi":"راولپنڈی","Gujranwala":"گوجرانوالہ","Multan":"ملتان","Sialkot":"سیالکوٹ","Karachi":"کراچی","Hyderabad":"حیدرآباد","Peshawar":"پشاور","Quetta":"کوئٹہ","Islamabad":"اسلام آباد","Sargodha":"سرگودھا","Gujrat":"گجرات","Jhang":"جھنگ","Kasur":"قصور","Sahiwal":"ساہیوال","Okara":"اوکاڑہ","Bahawalpur":"بہاولپور","Muridke":"مریدکے","Sukkur":"سکھر","Muzaffarabad":"مظفرآباد","Gilgit":"گلگت"};
+  const displayPlace=(v:string)=>language==="ur"?(placeNames[v]||v):v;
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -61,8 +69,8 @@ export default function AuthForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState<"seeker" | "provider">("seeker");
-  const [category, setCategory] = useState("");
+  const [role, setRole] = useState<"seeker" | "provider">(searchParams.get("role")==="provider"?"provider":"seeker");
+  const [category, setCategory] = useState(validCategory(searchParams.get("category"))||"");
   const [loading, setLoading] = useState(false);
 
   // Location State
@@ -85,21 +93,17 @@ export default function AuthForm() {
       let nextProvince = "";
       let nextCity = "";
 
-      const matchedProvince = PAKISTAN_DATA.find(p =>
-        result.province?.toLowerCase().includes(p.name.toLowerCase()) ||
-        p.name.toLowerCase().includes(result.province?.toLowerCase() || "")
-      );
+      const prov=result.province?.trim().toLowerCase();
+      const matchedProvince = prov ? PAKISTAN_DATA.find(p => prov.includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(prov)) : undefined;
 
       if (matchedProvince) {
         nextProvince = matchedProvince.name;
-        const matchedCity = matchedProvince.cities.find(c =>
-          result.city?.toLowerCase().includes(c.toLowerCase()) ||
-          c.toLowerCase().includes(result.city?.toLowerCase() || "")
-        );
-        nextCity = matchedCity || result.city || "";
+        const cityName=result.city?.trim().toLowerCase();
+        const matchedCity = cityName?matchedProvince.cities.find(c => cityName.includes(c.toLowerCase()) || c.toLowerCase().includes(cityName)):undefined;
+        nextCity = matchedCity || "";
       } else {
-        nextProvince = result.province || "";
-        nextCity = result.city || "";
+        nextProvince = "";
+        nextCity = "";
       }
 
       const nextDistrict = result.area || "";
@@ -120,23 +124,23 @@ export default function AuthForm() {
         setLocationAutoFetched(true);
         setEditingLocation(false);
         toast({
-          title: "Location detected",
+          title: tr("Location detected","مقام کا پتہ لگ گیا"),
           description: `${nextDistrict}, ${nextCity}`,
         });
       } else {
         setLocationAutoFetched(false);
         setEditingLocation(true);
         toast({
-          title: "Almost there",
-          description: "We got part of your location. Please fill the missing fields.",
+          title: tr("Almost there","تقریباً مکمل"),
+          description: tr("We got part of your location. Please fill the missing fields.","مقام کی نامکمل معلومات درج کریں۔"),
         });
       }
     } catch (err: any) {
       setLocationAutoFetched(false);
       setEditingLocation(true);
       toast({
-        title: "Location Error",
-        description: err.message || "Unable to detect location. Please enter manually.",
+        title: tr("Location Error","مقام معلوم نہیں ہو سکا"),
+        description: tr("Unable to detect location. Please enter manually.","مقام معلوم نہیں ہوا۔ براہ کرم خود درج کریں۔"),
         variant: "destructive",
       });
     }
@@ -146,9 +150,9 @@ export default function AuthForm() {
     const provinceData = PAKISTAN_DATA.find(p => p.name === province);
     if (!provinceData) return [];
     return provinceData.cities.filter(c => 
-      c.toLowerCase().includes(citySearch.toLowerCase())
+      c.toLowerCase().includes(citySearch.toLowerCase()) || (placeNames[c]||"").includes(citySearch)
     );
-  }, [province, citySearch]);
+  }, [province, citySearch,language]);
 
   const locationComplete = useMemo(
     () =>
@@ -168,23 +172,33 @@ export default function AuthForm() {
   const missingSignupFields = useMemo(() => {
     if (isLogin) return [] as string[];
     const missing: string[] = [];
-    if (!fullName.trim()) missing.push("full name");
-    if (!phone.replace(/\D/g, "")) missing.push("phone number");
-    if (!email.trim()) missing.push("email");
-    if (password.length < 6) missing.push("password (min 6 characters)");
-    if (!locationComplete) missing.push("location");
-    if (role === "provider" && !category.trim()) missing.push("service category");
+    if (!fullName.trim()) missing.push(tr("full name","پورا نام"));
+    if (!normalizePakistanMobile(phone)) missing.push(tr("valid mobile number","درست موبائل نمبر"));
+    if (!email.trim()) missing.push(tr("email","ای میل"));
+    if (password.length < 8) missing.push(tr("password (min 8 characters)","پاس ورڈ (کم از کم 8 حروف)"));
+    if (!locationComplete) missing.push(tr("location","مقام"));
+    if (role === "provider" && !validCategory(category)) missing.push(tr("service category","سروس زمرہ"));
     return missing;
-  }, [isLogin, fullName, phone, email, password, locationComplete, role, category]);
+  }, [isLogin, fullName, phone, email, password, locationComplete, role, category, language]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(forgot){
+      setLoading(true);
+      try{
+        const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:authCallbackUrl(window.location.origin,"recovery")});
+        if(error)throw error;
+        toast({title:tr("Check your email","اپنی ای میل دیکھیں"),description:tr("If this email is registered, follow its recovery link in this browser.","اگر یہ ای میل رجسٹرڈ ہے تو اسی براؤزر میں بحالی کا لنک کھولیں۔")});
+      }catch{toast({title:tr("Unable to send recovery email","بحالی کی ای میل نہیں بھیجی جا سکی"),description:tr("Please wait and try again.","کچھ دیر بعد دوبارہ کوشش کریں۔"),variant:"destructive"});}
+      finally{setLoading(false);}
+      return;
+    }
 
     if (isLogin) {
       if (!email.trim() || !password) {
         toast({
-          title: "Missing credentials",
-          description: "Please enter your email and password.",
+          title: tr("Missing credentials","لاگ اِن معلومات نامکمل"),
+          description:tr("Please enter your email and password.","ای میل اور پاس ورڈ درج کریں۔"),
           variant: "destructive",
         });
         return;
@@ -192,8 +206,8 @@ export default function AuthForm() {
     } else {
       if (missingSignupFields.length > 0) {
         toast({
-          title: "Almost there",
-          description: `Please fill: ${missingSignupFields.join(", ")}.`,
+          title: tr("Almost there","تقریباً مکمل"),
+          description: `${tr("Please fill","براہ کرم درج کریں")}: ${missingSignupFields.join(", ")}.`,
           variant: "destructive",
         });
         if (!locationComplete) setEditingLocation(true);
@@ -201,8 +215,8 @@ export default function AuthForm() {
       }
       if (password !== confirmPassword) {
         toast({
-          title: "Passwords do not match",
-          description: "Please re-enter the same password in both fields.",
+          title:tr("Passwords do not match","پاس ورڈ ایک جیسے نہیں"),
+          description:tr("Please re-enter the same password in both fields.","دونوں خانوں میں ایک ہی پاس ورڈ درج کریں۔"),
           variant: "destructive",
         });
         return;
@@ -211,7 +225,7 @@ export default function AuthForm() {
 
     setLoading(true);
     
-    const cleanPhone = phone.replace(/\D/g, '');
+    const cleanPhone = normalizePakistanMobile(phone);
     const dbRole = role === 'seeker' ? 'user' : 'provider';
 
     try {
@@ -223,8 +237,7 @@ export default function AuthForm() {
 
         if (error) throw error;
 
-        const requestedNext=searchParams.get("next");
-        const next=requestedNext && ["/dashboard","/home","/admin","/onboarding"].includes(requestedNext) ? requestedNext : "/dashboard";
+        const next=postAuthPath(searchParams.get("next"),searchParams.get("category"));
         toast({ title: t.welcomeBackTitle });
         router.refresh();
         router.replace(next);
@@ -235,6 +248,7 @@ export default function AuthForm() {
           email: email.trim(),
           password: password,
           options: {
+            emailRedirectTo:authCallbackUrl(window.location.origin,"signup",searchParams.get("next"),searchParams.get("category")),
             data: {
               full_name: fullName.trim(),
               phone: cleanPhone,
@@ -254,20 +268,20 @@ export default function AuthForm() {
           if (signUpData.session) {
             toast({ title: t.accountCreatedSuccessfully });
             router.refresh();
-            router.replace("/dashboard");
+            router.replace(postAuthPath(searchParams.get("next"),searchParams.get("category")));
           } else {
+            setConfirmationPending(true);
             toast({
-              title: "Check your email",
-              description: "We sent you a confirmation link. Confirm to finish signing up.",
+              title:tr("Check your email","اپنی ای میل دیکھیں"),
+              description:tr("A confirmation link was requested. Confirm to finish signing up.","اکاؤنٹ مکمل کرنے کے لیے ای میل کا تصدیقی لنک کھولیں۔"),
             });
           }
         }
       }
     } catch (error: any) {
-      console.error("Auth Error Details:", error);
       toast({
         title: t.authenticationFailed,
-        description: error.message,
+        description: language==="ur"?tr("Try again or check your details.","اپنی معلومات چیک کریں یا دوبارہ کوشش کریں۔"):error.message,
         variant: "destructive"
       });
     } finally {
@@ -275,6 +289,16 @@ export default function AuthForm() {
     }
   };
 
+  async function resendConfirmation(){
+    if(!email.trim())return;
+    setLoading(true);
+    try{
+      const {error}=await supabase.auth.resend({type:"signup",email:email.trim(),options:{emailRedirectTo:authCallbackUrl(window.location.origin,"signup",searchParams.get("next"),searchParams.get("category"))}});
+      if(error)throw error;
+      toast({title:tr("Check your email","اپنی ای میل دیکھیں")});
+    }catch{toast({title:tr("Could not resend. Try later.","دوبارہ نہیں بھیج سکے۔ بعد میں کوشش کریں۔"),variant:"destructive"});}
+    finally{setLoading(false);}
+  }
   return (
     <Card className="w-full max-w-xl glass border-border shadow-xl">
       <CardHeader className="items-center text-center space-y-3">
@@ -287,12 +311,16 @@ export default function AuthForm() {
           className="h-16 w-16 object-contain"
         />
         <CardTitle className="text-2xl text-foreground font-headline">
-          {isLogin ? t.welcomeBackTitle : t.joinProLocal}
+          {forgot?tr("Reset your password","پاس ورڈ بحال کریں"):isLogin ? t.welcomeBackTitle : t.joinProLocal}
         </CardTitle>
       </CardHeader>
       <form onSubmit={handleAuth}>
         <CardContent className="space-y-4">
           
+          {searchParams.get("auth_error")&&<p role="alert" className="text-sm text-destructive">{tr("The email link is invalid or expired. Request a new one.","ای میل کا لنک نامعتبر یا ختم ہو گیا ہے۔ نیا لنک لیں۔")}</p>}
+          {searchParams.get("reset")==="1"&&<p role="status" className="text-sm text-primary">{tr("Password updated. Log in again.","پاس ورڈ تبدیل ہو گیا ہے۔ دوبارہ لاگ اِن کریں۔")}</p>}
+          {forgot&&<p className="text-sm text-muted-foreground">{tr("Enter the account email to request a real recovery link.","بحالی کا لنک منگوانے کے لیے اکاؤنٹ کی ای میل درج کریں۔")}</p>}
+          {validCategory(searchParams.get("category"))&&<p className="text-sm text-muted-foreground">{tr("Selected service","منتخب خدمت")}: {SERVICE_CATEGORIES.find(c=>c.value===searchParams.get("category"))?.[language==="ur"?"ur":"value"]}</p>}
           {!isLogin && (
             <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
               <div className="space-y-3">
@@ -323,7 +351,7 @@ export default function AuthForm() {
                       <div className="min-w-0">
                         <div className="text-sm font-bold text-foreground flex items-center gap-2">
                           <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                          {locationAutoFetched ? "Location detected" : "Location set"}
+                          {locationAutoFetched ? tr("Location detected","مقام معلوم ہو گیا") : tr("Location set","مقام درج ہے")}
                         </div>
                         <p className="text-xs text-foreground/70 truncate" title={nearestLandmark}>
                           {nearestLandmark}
@@ -342,7 +370,7 @@ export default function AuthForm() {
                         className="h-7 px-2 text-xs text-foreground/70 hover:text-foreground"
                       >
                         <Pencil className="h-3 w-3 mr-1" />
-                        Edit
+                        {tr("Edit","تبدیل کریں")}
                       </Button>
                       <Button
                         type="button"
@@ -357,7 +385,7 @@ export default function AuthForm() {
                         ) : (
                           <RefreshCw className="h-3 w-3 mr-1" />
                         )}
-                        Redetect
+                        {tr("Redetect","دوبارہ تلاش")}
                       </Button>
                     </div>
                   </div>
@@ -388,7 +416,7 @@ export default function AuthForm() {
                         onClick={() => setEditingLocation(false)}
                         className="h-8 text-xs text-foreground/70"
                       >
-                        Done
+                        {tr("Done","مکمل")}
                       </Button>
                     )}
                     <Button
@@ -413,12 +441,12 @@ export default function AuthForm() {
                   {locationComplete ? (
                     <span className="flex items-center gap-1.5 text-emerald-600">
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      All location fields completed.
+                      {tr("All location fields completed.","مقام کے تمام خانے مکمل ہیں۔")}
                     </span>
                   ) : (
                     <span className="flex items-center gap-1.5 text-destructive">
                       <AlertCircle className="h-3.5 w-3.5" />
-                      All four fields below are required.
+                      {tr("All four fields below are required.","نیچے تمام چار خانے ضروری ہیں۔")}
                     </span>
                   )}
                 </div>
@@ -426,7 +454,7 @@ export default function AuthForm() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label className="text-xs text-foreground/60">
-                      Province <span className="text-destructive">*</span>
+                      {tr("Province","صوبہ")} <span className="text-destructive">*</span>
                     </Label>
                     <Select
                       value={province}
@@ -442,12 +470,12 @@ export default function AuthForm() {
                           !province && !isLogin ? "border-destructive/60" : "border-border",
                         )}
                       >
-                        <SelectValue placeholder="Select Province" />
+                        <SelectValue placeholder={tr("Select Province","صوبہ منتخب کریں")} />
                       </SelectTrigger>
                       <SelectContent>
                         {PAKISTAN_DATA.map((p) => (
                           <SelectItem key={p.name} value={p.name}>
-                            {p.name}
+                            {displayPlace(p.name)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -456,7 +484,7 @@ export default function AuthForm() {
 
                   <div className="space-y-2">
                     <Label className="text-xs text-foreground/60">
-                      City <span className="text-destructive">*</span>
+                      {tr("City","شہر")} <span className="text-destructive">*</span>
                     </Label>
                     <Select value={city} onValueChange={setCity} disabled={!province}>
                       <SelectTrigger
@@ -465,14 +493,14 @@ export default function AuthForm() {
                           !city && !isLogin ? "border-destructive/60" : "border-border",
                         )}
                       >
-                        <SelectValue placeholder={province ? "Select City" : "Select Province First"} />
+                        <SelectValue placeholder={province ? tr("Select City","شہر منتخب کریں") : tr("Select Province First","پہلے صوبہ منتخب کریں")} />
                       </SelectTrigger>
                       <SelectContent>
                         <div className="px-2 pb-2 pt-1">
                           <div className="relative">
                             <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                             <Input
-                              placeholder="Search city..."
+                              placeholder={tr("Search city...","شہر تلاش کریں...")}
                               value={citySearch}
                               onChange={(e) => setCitySearch(e.target.value)}
                               className="pl-8 h-9 bg-background"
@@ -483,11 +511,11 @@ export default function AuthForm() {
                           {filteredCities.length > 0 ? (
                             filteredCities.map((c) => (
                               <SelectItem key={c} value={c}>
-                                {c}
+                                {displayPlace(c)}
                               </SelectItem>
                             ))
                           ) : (
-                            <div className="py-2 text-center text-sm text-muted-foreground">No city found.</div>
+                            <div className="py-2 text-center text-sm text-muted-foreground">{tr("No city found.","شہر نہیں ملا۔")}</div>
                           )}
                         </div>
                       </SelectContent>
@@ -498,10 +526,10 @@ export default function AuthForm() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label className="text-xs text-foreground/60">
-                      District / Area <span className="text-destructive">*</span>
+                      {tr("District / Area","ضلع / علاقہ")} <span className="text-destructive">*</span>
                     </Label>
                     <Input
-                      placeholder="e.g. Gulberg, Sector F-6"
+                      placeholder={tr("e.g. Gulberg, Sector F-6","مثلاً گلبرگ، سیکٹر ایف-6")}
                       value={district}
                       onChange={(e) => setDistrict(e.target.value)}
                       className={cn(
@@ -514,10 +542,10 @@ export default function AuthForm() {
                   </div>
                   <div className="space-y-2">
                     <Label className="text-xs text-foreground/60">
-                      Nearest Landmark <span className="text-destructive">*</span>
+                      {tr("Nearest Landmark","قریبی نشانی")} <span className="text-destructive">*</span>
                     </Label>
                     <Input
-                      placeholder="e.g. Near Metro Station"
+                      placeholder={tr("e.g. Near Metro Station","مثلاً میٹرو اسٹیشن کے قریب")}
                       value={nearestLandmark}
                       onChange={(e) => setNearestLandmark(e.target.value)}
                       className={cn(
@@ -533,11 +561,11 @@ export default function AuthForm() {
               )}
 
               <div className="border-t border-border pt-4">
-                <Label className="text-foreground/70">{t.fullName}</Label>
+                <Label htmlFor="auth-name" className="text-foreground/70">{t.fullName}</Label>
                 <div className="relative mt-2">
                   <User className="absolute left-3 top-3 h-4 w-4 text-foreground/50" />
                   <Input
-                    placeholder={t.fullNamePlaceholder}
+                    id="auth-name" autoComplete="name" placeholder={t.fullNamePlaceholder}
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     className="pl-10 bg-muted text-foreground border-border"
@@ -550,11 +578,11 @@ export default function AuthForm() {
 
           <div className={`grid grid-cols-1 ${!isLogin ? 'md:grid-cols-2' : ''} gap-4`}>
             <div className="space-y-2">
-              <Label className="text-foreground/70">{t.emailAddress}</Label>
+              <Label htmlFor="auth-email" className="text-foreground/70">{t.emailAddress}</Label>
               <div className="relative">
                 <Mail className="absolute left-3 top-3 h-4 w-4 text-foreground/50" />
                 <Input
-                  type="email"
+                  type="email" id="auth-email" autoComplete="email"
                   placeholder={t.emailPlaceholder}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -566,11 +594,11 @@ export default function AuthForm() {
 
             {!isLogin && (
               <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-                <Label className="text-foreground/70">{t.phoneNumber}</Label>
+                <Label htmlFor="auth-phone" className="text-foreground/70">{t.phoneNumber}</Label>
                 <div className="relative">
                   <Phone className="absolute left-3 top-3 h-4 w-4 text-foreground/50" />
                   <Input
-                    type="tel"
+                    type="tel" dir="ltr" id="auth-phone" autoComplete="tel"
                     placeholder={t.phonePlaceholder}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
@@ -582,22 +610,24 @@ export default function AuthForm() {
             )}
           </div>
 
-          <div className={`grid grid-cols-1 ${!isLogin ? 'md:grid-cols-2' : ''} gap-4`}>
+          {!forgot&&<div className={`grid grid-cols-1 ${!isLogin ? 'md:grid-cols-2' : ''} gap-4`}>
             <div className="space-y-2">
-              <Label className="text-foreground/70">{t.password}</Label>
+              <Label htmlFor="auth-password" className="text-foreground/70">{t.password}</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-3 h-4 w-4 text-foreground/50" />
                 <Input
-                  type={showPassword ? "text" : "password"}
+                  id="auth-password" type={showPassword ? "text" : "password"}
                   placeholder={t.passwordPlaceholder}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 pr-10 bg-muted text-foreground border-border"
                   required
-                  minLength={6}
+                  minLength={isLogin?undefined:8}
+                  autoComplete={isLogin?"current-password":"new-password"}
                 />
                 <button
                   type="button"
+                  aria-label={tr("Toggle password visibility","پاس ورڈ دکھائیں یا چھپائیں")}
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-3 text-foreground/50 hover:text-foreground"
                 >
@@ -608,20 +638,22 @@ export default function AuthForm() {
 
             {!isLogin && (
               <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-                <Label className="text-foreground/70">Confirm Password</Label>
+                <Label htmlFor="auth-confirm-password" className="text-foreground/70">{tr("Confirm Password","پاس ورڈ کی تصدیق")}</Label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-3 h-4 w-4 text-foreground/50" />
                   <Input
-                    type={showConfirmPassword ? "text" : "password"}
+                    id="auth-confirm-password" type={showConfirmPassword ? "text" : "password"}
                     placeholder={password ? "••••••••" : t.passwordPlaceholder}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     className="pl-10 pr-10 bg-muted text-foreground border-border"
                     required={!isLogin}
-                    minLength={6}
+                    minLength={8}
+                    autoComplete="new-password"
                   />
                   <button
                     type="button"
+                    aria-label={tr("Toggle confirm password visibility","تصدیقی پاس ورڈ دکھائیں یا چھپائیں")}
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     className="absolute right-3 top-3 text-foreground/50 hover:text-foreground"
                   >
@@ -630,7 +662,7 @@ export default function AuthForm() {
                 </div>
               </div>
             )}
-          </div>
+          </div>}
 
           {!isLogin && role === 'provider' && (
             <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
@@ -644,23 +676,25 @@ export default function AuthForm() {
             </div>
           )}
 
+          {isLogin&&!forgot&&<Button type="button" variant="link" className="w-full" onClick={()=>{setForgot(true);setPassword("");}}>{tr("Forgot password?","پاس ورڈ بھول گئے؟")}</Button>}
+          {(confirmationPending||isLogin&&!forgot)&&<Button type="button" variant="outline" disabled={loading||!email.trim()} onClick={resendConfirmation}>{tr("Resend confirmation email","تصدیقی ای میل دوبارہ بھیجیں")}</Button>}
           <div className="pt-2 text-center">
             <button 
               type="button" 
               onClick={() => {
-                setIsLogin(!isLogin);
+                if(forgot){setForgot(false);setIsLogin(true);}else{setIsLogin(!isLogin);}
                 setLoading(false);
               }}
               className="text-sm text-foreground/70 hover:text-foreground underline underline-offset-4"
             >
-              {isLogin ? t.needAccount : t.alreadyHaveAccount}
+              {forgot?tr("Back to login","لاگ اِن پر واپس جائیں"):isLogin ? t.needAccount : t.alreadyHaveAccount}
             </button>
           </div>
         </CardContent>
         <CardFooter className="flex flex-col items-stretch gap-2">
           {!isLogin && missingSignupFields.length > 0 && (
             <p className="text-xs text-muted-foreground text-center">
-              Still needs: <span className="text-destructive font-medium">{missingSignupFields.join(", ")}</span>
+              {tr("Still needs","مزید درکار")}: <span className="text-destructive font-medium">{missingSignupFields.join(", ")}</span>
             </p>
           )}
           <Button
@@ -671,7 +705,7 @@ export default function AuthForm() {
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              isLogin ? t.logIn : t.createAccount
+              forgot?tr("Send recovery email","بحالی کی ای میل بھیجیں"):isLogin ? t.logIn : t.createAccount
             )}
             {!loading && <ArrowRight className="ml-2 h-4 w-4" />}
           </Button>

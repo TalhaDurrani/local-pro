@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {SERVICE_CATEGORIES} from "@/lib/service-categories";
+import {normalizePakistanMobile} from "@/lib/auth-flow";
+import PhoneVerification from "@/components/auth/PhoneVerification";
 import { useAppContext } from "@/context/AppContext";
 import {
   Dialog,
@@ -35,6 +37,7 @@ interface Props {
 
 export default function EditProfileDialog({ open, onOpenChange }: Props) {
   const { user, refreshProfile, logout,language } = useAppContext();
+  const tr=(e:string,u:string)=>language==="ur"?u:e;
   const router = useRouter();
 
   const [loading, setLoading] = useState(false);
@@ -80,18 +83,12 @@ export default function EditProfileDialog({ open, onOpenChange }: Props) {
   const handleLocate = async () => {
     try {
       const result = await fetchLocation();
-      const matched = PAKISTAN_DATA.find(
-        (p) =>
-          result.province?.toLowerCase().includes(p.name.toLowerCase()) ||
-          p.name.toLowerCase().includes(result.province?.toLowerCase() || ""),
-      );
+      const prov=result.province?.trim().toLowerCase();
+      const matched = prov?PAKISTAN_DATA.find(p=>prov.includes(p.name.toLowerCase())||p.name.toLowerCase().includes(prov)):undefined;
       if (matched) {
         setProvince(matched.name);
-        const mc = matched.cities.find(
-          (c) =>
-            result.city?.toLowerCase().includes(c.toLowerCase()) ||
-            c.toLowerCase().includes(result.city?.toLowerCase() || ""),
-        );
+        const name=result.city?.trim().toLowerCase();
+        const mc=name?matched.cities.find(c=>name.includes(c.toLowerCase())||c.toLowerCase().includes(name)):undefined;
         if (mc) setCity(mc);
       } else {
         setProvince(result.province || "");
@@ -114,10 +111,11 @@ export default function EditProfileDialog({ open, onOpenChange }: Props) {
     if (!user) return;
     setLoading(true);
     try {
-      const cleanPhone = phone.replace(/\D/g, "");
+      const cleanPhone = normalizePakistanMobile(phone);
+      if(!cleanPhone&&phone!==user.phone)throw new Error(tr("Enter a valid Pakistani mobile number.","درست پاکستانی موبائل نمبر درج کریں۔"));
       const update: Record<string, unknown> = {
         full_name: fullName,
-        phone: cleanPhone,
+        phone: cleanPhone||user.phone,
         province,
         city,
         district,
@@ -142,8 +140,8 @@ export default function EditProfileDialog({ open, onOpenChange }: Props) {
 
   const handlePasswordUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      toast({ title: "Password too short", description: "Min 6 characters.", variant: "destructive" });
+    if (newPassword.length < 8) {
+      toast({ title: "Password too short", description: tr("Min 8 characters.","کم از کم 8 حروف۔"), variant: "destructive" });
       return;
     }
     setPasswordLoading(true);
@@ -175,13 +173,13 @@ export default function EditProfileDialog({ open, onOpenChange }: Props) {
       const res = await fetch("/api/account", { method: "DELETE", headers:{"content-type":"application/json"},body:JSON.stringify({password:confirmPwd,fullName:confirmText.trim()}) });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Unable to delete account.");
+        throw new Error(body.error || "Unable to deactivate account.");
       }
       await logout();
       onOpenChange(false);
-      router.replace("/?deleted=1");
+      router.replace("/?closed=1");
     } catch (error: any) {
-      toast({ title: "Could not delete account", description: error.message, variant: "destructive" });
+      toast({ title: tr("Could not close account","اکاؤنٹ بند نہیں ہو سکا"), description: error.message, variant: "destructive" });
     } finally {
       setDeleting(false);
     }
@@ -327,7 +325,7 @@ export default function EditProfileDialog({ open, onOpenChange }: Props) {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       required
-                      minLength={6}
+                      minLength={8}
                     />
                   </div>
                 </div>
@@ -339,6 +337,7 @@ export default function EditProfileDialog({ open, onOpenChange }: Props) {
                   {passwordLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />} Update Password
                 </Button>
               </form>
+              <PhoneVerification phone={user?.phone||""} urdu={language==="ur"}/>
             </TabsContent>
 
             <TabsContent value="danger">
@@ -346,11 +345,10 @@ export default function EditProfileDialog({ open, onOpenChange }: Props) {
                 <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm space-y-2">
                   <div className="flex items-center gap-2 font-bold text-destructive">
                     <AlertTriangle className="h-4 w-4" />
-                    Delete account
+                    {tr("Deactivate account","اکاؤنٹ بند کریں")}
                   </div>
                   <p className="text-foreground/70">
-                    This permanently deletes your profile and all related data (requests, reviews,
-                    transactions). This cannot be undone.
+                    {tr("This closes sign-in and future bookings. Booking, review and payment history is retained. Resolve active jobs and pending payments first.","یہ لاگ اِن اور نئی بکنگ بند کرتا ہے۔ بکنگ، جائزے اور ادائیگیوں کا ریکارڈ محفوظ رہتا ہے۔ پہلے جاری کام اور زیر التوا ادائیگیاں حل کریں۔")}
                   </p>
                 </div>
 
@@ -376,7 +374,7 @@ export default function EditProfileDialog({ open, onOpenChange }: Props) {
                 </div>
                 <Button type="submit" variant="destructive" className="w-full font-bold" disabled={deleting}>
                   {deleting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                  Permanently delete my account
+                  {tr("Deactivate my account","میرا اکاؤنٹ بند کریں")}
                 </Button>
               </form>
             </TabsContent>

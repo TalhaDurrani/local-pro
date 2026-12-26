@@ -162,3 +162,5 @@ Customers can manage equipment, maintenance due dates, linked bookings, service 
 ## Unified Advanced V2
 
 The new customer/provider interfaces share full EN/Urdu functionality. Public home preview, nearby matching, service reports/confirmation, warranty records, provider verification, and transaction reconciliation are documented in [the release guide](docs/two-sided-release.md). Payment reconciliation is manual evidence-backed review, not gateway confirmation.
+
+V3 deployment: see [V3 release checklist](docs/v3-release.md), including actual gateway, SMS and push configuration requirements.

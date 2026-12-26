@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Language, translations } from "@/lib/translations";
 import { supabase } from "@/lib/supabase";
+import { disableDevicePush } from "@/lib/push/client";
 
 export type Role = "superadmin" | "user" | "provider";
 
@@ -52,6 +53,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useState<AppLocation | null>(null);
 
   const t = useMemo(() => translations[language], [language]);
+  // Public PWA worker is installed independently of notification consent.
+  // It has no fetch handler and never caches private or authenticated data.
+  useEffect(()=>{
+    if(typeof window!=="undefined"&&window.isSecureContext&&"serviceWorker" in navigator){
+      void navigator.serviceWorker.register("/sw.js",{scope:"/"}).catch(()=>undefined);
+    }
+  },[]);
+
 
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
@@ -64,6 +73,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    await disableDevicePush().catch(()=>false);
     await supabase.auth.signOut();
     setUser(null);
     setLocation(null);

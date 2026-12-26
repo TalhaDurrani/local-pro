@@ -3,7 +3,7 @@
  */
 import {createServer} from "node:http";
 import {makeDatabase} from "./workflow-db.mjs";
-const {db,A,B,P,Q,M}=await makeDatabase();
+const {db,A,B,P,Q,M}=await makeDatabase({v3:true});
 const ids=new Set([A,B,P,Q,M]);
 await db.query("update provider_details set is_verified=true where provider_id=$1",[P]);
 await db.exec("grant all on all tables in schema public to service_role");
@@ -16,18 +16,24 @@ const RPC={
  change_service_request:["p_request_id","p_action"],submit_service_report:["p_request_id","p_service_date","p_work_description","p_cost_pkr","p_warranty_until","p_next_service_date"],
  request_report_revision:["p_request_id","p_reason"],confirm_service_report:["p_request_id"],
  record_home_service:["p_equipment_id","p_request_id","p_service_date","p_description","p_cost_pkr","p_warranty_until","p_next_service_date"],
- set_provider_verification:["p_provider_id","p_verified"],review_payment_transaction:["p_transaction_id","p_decision","p_evidence_reference","p_note"]
+ set_provider_verification:["p_provider_id","p_verified"],review_payment_transaction:["p_transaction_id","p_decision","p_evidence_reference","p_note"],
+ booking_v3_details:["p_request_id"],my_booking_calendar:[],set_provider_booking_hours:["p_day","p_start","p_end"],available_booking_slots:["p_provider_id","p_date","p_minutes"],propose_booking_time:["p_request_id","p_start","p_minutes"],respond_booking_time:["p_request_id","p_proposal_id","p_accept"],send_booking_quote:["p_request_id","p_items","p_note"],respond_booking_quote:["p_request_id","p_quote_id","p_accept"],file_booking_case:["p_request_id","p_kind","p_note"],resolve_booking_case:["p_case_id","p_decision","p_note"],admin_booking_cases:["p_state","p_offset"],replacement_booking_candidates:["p_request_id"],replace_booking_provider:["p_request_id","p_provider_id"],
+ set_provider_service_options:["p_primary","p_secondary","p_radius_km"],hide_provider_service_location:[],
+ request_service_with_draft:["p_draft_id","p_provider_id","p_equipment_id","p_lat","p_lng","p_problem_description","p_preferred_at","p_service_address","p_attachments"],
+ my_home_family_sharing:[],shared_home_maintenance:["p_owner_id"],update_shared_home_reminder:["p_owner_id","p_equipment_id","p_next_service_date"],create_home_family_invite:["p_label","p_access_level","p_consent"],request_home_family_access:["p_code","p_consent"],revoke_home_family_invite:["p_invite_id"],decide_home_family_access:["p_member_id","p_approve"],leave_shared_home:["p_owner_id"],
+ get_my_phone_verification:[],deactivate_service_account:["p_actor","p_target"],update_service_admin_profile:["p_actor","p_target","p_ban","p_subscription","p_set_subscription"],record_service_phone_verification:["p_actor","p_phone"],
+ begin_cash_payment:["p_request_id"],record_cash_payment_action:["p_payment_id","p_action"],my_service_payments:[],open_service_payment_case:["p_payment_id","p_kind","p_reason"],admin_service_payment_orders:["p_offset"],admin_service_payment_queue:[],review_service_payment_case:["p_case_id","p_status","p_note"]
 };
 const tableColumns={
  profiles:["full_name","phone","city","province","district","nearest_landmark"],
  homes:["owner_id","name"],home_equipment:["owner_id","name","category","brand_model","purchase_date","warranty_until","next_service_date","archived"],
  home_service_records:[],home_equipment_requests:[],provider_details:["category","is_online"],
- notifications:["read_at"],transactions:[],payment_reconciliations:[],audit_log:[],reviews:["request_id","provider_id","user_id","rating","comment"],service_requests:[]
+ notifications:["read_at"],transactions:[],payment_reconciliations:[],audit_log:[],reviews:["request_id","provider_id","user_id","rating","comment"],service_requests:[],service_request_media:[]
 };
 let queue=Promise.resolve();
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,"http://127.0.0.1");let raw="";for await(const part of req)raw+=part;
- const send=(value,status=200,total=null)=>{res.writeHead(status,{"Content-Type":"application/json","Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"*","Access-Control-Allow-Methods":"GET,POST,PATCH,DELETE,OPTIONS","Access-Control-Expose-Headers":"Content-Range",...(total!==null?{"Content-Range":"0-"+Math.max(0,total-1)+"/"+total}:{})});res.end(status===204||req.method==="HEAD"?"":JSON.stringify(value));};
+ const send=(value,status=200,total=null)=>{res.writeHead(status,{"Content-Type":"application/json","Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info,prefer,range,content-range,accept-profile,content-profile,x-supabase-api-version,x-upsert","Access-Control-Allow-Methods":"GET,POST,PATCH,DELETE,OPTIONS","Access-Control-Expose-Headers":"Content-Range",...(total!==null?{"Content-Range":"0-"+Math.max(0,total-1)+"/"+total}:{})});res.end(status===204||req.method==="HEAD"?"":JSON.stringify(value));};
  if(req.method==="OPTIONS")return send({});
  let roleId="";try{const token=req.headers.authorization?.split(" ")[1]||"";roleId=JSON.parse(Buffer.from(token.split(".")[1]||"","base64url").toString()).sub||"";}catch{}
  const privileged=req.headers.apikey==="fixture_admin_key";
@@ -41,14 +47,14 @@ const server=createServer(async(req,res)=>{
  await db.exec("reset role");await db.query("select set_config('request.jwt.claim.sub',$1,false)",[roleId]);await db.exec(privileged?"set role service_role":"set role authenticated");
  if(url.pathname.startsWith("/rest/v1/rpc/")){
   const name=url.pathname.split("/").pop();const fields=RPC[name];if(!fields)throw Error("Unknown fixture RPC: "+name);
-  const values=fields.map(k=>body[k]??null);const args=fields.map((_,i)=>"$"+(i+1)).join(",");
-  const tableResult=["my_service_requests","search_service_providers"].includes(name);
+  const values=fields.map(k=>["p_items","p_attachments"].includes(k)&&body[k]!=null?JSON.stringify(body[k]):body[k]??null);const args=fields.map((_,i)=>"$"+(i+1)).join(",");
+  const tableResult=["my_service_requests","search_service_providers","available_booking_slots","replacement_booking_candidates"].includes(name);
   const result=await db.query(tableResult?`select * from ${name}(${args})`:`select ${name}(${args}) as value`,values);
   return send(tableResult?result.rows:result.rows[0]?.value??null);
  }
  const name=url.pathname.split("/").pop();if(!Object.hasOwn(tableColumns,name))throw Error("Unknown fixture table: "+name);
  const clauses=[];const values=[];
- for(const k of ["id","owner_id","provider_id","user_id","archived","seeker_id","role","status","is_verified","transaction_id"]){
+ for(const k of ["id","owner_id","provider_id","user_id","archived","seeker_id","role","status","is_verified","transaction_id","request_id"]){
   const val=url.searchParams.get(k);if(!val)continue;
   if(val.startsWith("eq.")){values.push(["archived","is_verified"].includes(k)?val.slice(3)==="true":val.slice(3));clauses.push(`${k}=$${values.length}`)}
   else if(val.startsWith("in.(")&&["id","status","provider_id","transaction_id"].includes(k)){const list=val.slice(4,-1).split(",").filter(Boolean);if(list.length){clauses.push(`${k} in (${list.map(v=>{values.push(v);return "$"+values.length}).join(",")})`);}}

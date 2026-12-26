@@ -17,7 +17,7 @@ const nextConfig: NextConfig = {
 export default async function config(phase: string): Promise<NextConfig> {
   if (phase === PHASE_PRODUCTION_BUILD) {
     // Retain the explicit offline fixture flag for local compile tests only.
-    const localFixture = !process.env.VERCEL && process.env.PROLOCAL_SCHEMA_READY === "0007";
+    const localFixture = !process.env.VERCEL && process.env.PROLOCAL_SCHEMA_READY === "0014";
     if (!localFixture) await verifyReleaseSchema();
   }
   return nextConfig;

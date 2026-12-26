@@ -15,6 +15,9 @@ import {toast} from "@/hooks/use-toast";
 import {localDate} from "@/lib/home-manager";
 import {type ServiceRequest,requestLabel} from "@/hooks/useServiceRequests";
 import BookingProgress from "./BookingProgress";
+import BookingV3Panel from "./BookingV3Panel";
+import BookingCalendar from "./BookingCalendar";
+import RequestMedia from "./RequestMedia";
 import ServiceReportCard from "./ServiceReportCard";
 import AudioHelp from "./AudioHelp";
 import LeaveReviewDialog from "@/components/reviews/LeaveReviewDialog";
@@ -45,6 +48,7 @@ export default function BookingList({items,loading,error,refresh,provider}:{item
  async function confirmReport(){if(!confirm)return;setBusy(confirm.id);setDialogError("");try{const{error}=await supabase.rpc("confirm_service_report",{p_request_id:confirm.id});if(error)throw error;setConfirm(null);refresh();toast({title:tr("Service confirmed","کام کی تصدیق ہو گئی"),description:confirm.equipment?tr("Linked home history and maintenance date updated.","گھر کا ریکارڈ اپ ڈیٹ ہو گیا۔"):tr("Booking completed.","بکنگ مکمل ہو گئی۔")});}catch(e){setDialogError(message(e));}finally{setBusy(null);}}
  return <section id="bookings" className="scroll-mt-24 space-y-4">
  <div className="flex flex-wrap justify-between gap-2 items-center"><div><h2 className="font-headline font-bold text-2xl">{provider?tr("Your jobs","آپ کے کام"):tr("My bookings","میری بکنگ")}</h2><p className="text-sm text-muted-foreground">{provider?tr("One clear next action for each job.","ہر کام کے لیے ایک آسان اگلا قدم۔"):tr("Track and confirm every service.","ہر خدمت کا ریکارڈ دیکھیں۔")}</p></div><Button variant="outline" size="icon" onClick={refresh} aria-label="Refresh bookings"><RefreshCw className="h-4 w-4"/></Button></div>
+ <BookingCalendar provider={provider} version={items.map(r=>r.updated_at).join("|")}/>
  <div className="flex flex-wrap gap-2">{categories.map(f=><Button size="default" variant={filter===f?"default":"outline"} onClick={()=>setFilter(f)} key={f}>{f==="all"?tr("All","تمام"):f==="active"?tr("Active","جاری"):tr("History","پرانے")}</Button>)}</div>
  {loading&&<Loader2 className="h-5 w-5 animate-spin text-primary"/>}
  {error&&<p role="alert" className="text-destructive text-sm">{error}</p>}
@@ -52,9 +56,10 @@ export default function BookingList({items,loading,error,refresh,provider}:{item
  <div className="grid lg:grid-cols-2 gap-4">{shown.map(r=>{
   const partner=provider?r.seeker:r.provider;const active=r.status==="accepted";const canCancel=(r.status==="pending"||active)&&!r.started_at&&!r.report;
   const canReport=provider&&active&&!!r.started_at&&(!r.report||r.report.state==="revision_requested");
-  return <Card key={r.id} className="rounded-2xl"><CardContent className="p-4 md:p-5 space-y-4">
+  return <Card key={r.id} id={"booking-"+r.id} className="rounded-2xl scroll-mt-24"><CardContent className="p-4 md:p-5 space-y-4">
    <div className="flex items-start gap-3"><div className="h-12 w-12 rounded-xl bg-primary/10 text-primary grid place-items-center shrink-0"><Wrench className="h-6 w-6"/></div><div className="flex-1 min-w-0"><h3 className="font-bold break-words text-lg">{r.equipment?.name||partner?.full_name||tr("Service request","خدمت کی درخواست")}</h3><p className="text-sm text-muted-foreground">{r.equipment?partner?.full_name:tr("General service","عام خدمت")} {r.equipment?.category&&`· ${r.equipment.category}`}</p><p className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString()}</p></div><Badge variant={r.status==="cancelled"||r.status==="declined"?"destructive":"secondary"}>{label(r)}</Badge></div>
    {r.problem_description&&<div className="rounded-xl bg-muted/50 p-3"><p className="font-semibold whitespace-pre-wrap break-words text-base">{r.problem_description}</p>{r.equipment?.brand_model&&<p className="text-xs text-muted-foreground mt-1">{r.equipment.brand_model}</p>}</div>}
+   <RequestMedia requestId={r.id}/>
    {r.preferred_at&&<div className="flex gap-2 items-center text-sm text-muted-foreground"><Clock className="h-4 w-4"/>{tr("Preferred visit","مجوزہ وقت")}: {new Date(r.preferred_at).toLocaleString()}</div>}
    <BookingProgress request={r}/>
    {<AudioHelp urdu={ur} text={`${label(r)}. ${r.problem_description||""}. ${provider&&r.status==="pending"?tr("Accept or decline this job.","درخواست قبول کریں یا انکار کریں۔"):""}`} />}
@@ -62,6 +67,7 @@ export default function BookingList({items,loading,error,refresh,provider}:{item
    {(active||r.status==="completed")&&partner?.phone&&<Button variant="outline" className="h-12 w-full" asChild><a href={`tel:${partner.phone}`}><Phone className="h-5 w-5 me-2"/>{tr("Call","کال کریں")} {partner.full_name}</a></Button>}
    {provider&&active&&r.service_address&&<div className="flex items-center gap-2 text-sm bg-muted/50 rounded-xl p-3"><MapPin className="h-5 w-5 shrink-0"/>{r.service_address}</div>}
    {provider&&active&&r.seeker_lat!=null&&r.seeker_lng!=null&&<><Button variant="outline" className="h-12 w-full" onClick={()=>setMapFor(mapFor===r.id?null:r.id)}><MapPin className="h-5 w-5 me-2"/>{mapFor===r.id?tr("Hide map","نقشہ بند کریں"):tr("Show route","راستہ دیکھیں")}</Button>{mapFor===r.id&&<MapView destLat={r.seeker_lat} destLng={r.seeker_lng} destLabel={tr("Customer","صارف")}/>}</>}
+   <BookingV3Panel request={r} provider={provider} refresh={refresh}/>
    {provider&&active&&!r.started_at&&<Button className="w-full h-14 text-lg" disabled={!!busy} onClick={()=>void action(r,"start")}><Play className="h-6 w-6 me-2"/>{tr("Start job","کام شروع کریں")}</Button>}
    {r.report&&<ServiceReportCard report={r.report}/>}
    {canReport&&<Button className="h-14 w-full text-lg" onClick={()=>openReport(r)} disabled={!!busy}><ClipboardCheck className="h-6 w-6 me-2"/>{r.report?tr("Correct report","رپورٹ درست کریں"):tr("Finish · report work","کام مکمل، رپورٹ دیں")}</Button>}

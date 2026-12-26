@@ -1,3 +1,4 @@
+import {isSameOriginMutation} from "@/lib/request-origin";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -20,13 +21,14 @@ async function requireSuperadmin() {
 }
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if(!isSameOriginMutation(_req))return NextResponse.json({error:"Invalid request origin"},{status:403});
   const { id } = await ctx.params;
   const auth = await requireSuperadmin();
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   if (auth.user.id === id) {
     return NextResponse.json(
-      { error: "Use Settings -> Danger Zone to delete your own account." },
+      { error: "Use Settings -> Danger Zone to close an eligible account." },
       { status: 400 },
     );
   }
@@ -38,21 +40,14 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 
-  const { error } = await admin.auth.admin.deleteUser(id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  await auth.supabase.from("audit_log").insert({
-    actor_id: auth.user.id,
-    action: "user.delete",
-    target_type: "user",
-    target_id: id,
-    payload: {},
-  });
+  const {error}=await admin.rpc("deactivate_service_account",{p_actor:auth.user.id,p_target:id} as never);
+  if(error)return NextResponse.json({error:error.message},{status:400});
 
   return NextResponse.json({ ok: true });
 }
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if(!isSameOriginMutation(req))return NextResponse.json({error:"Invalid request origin"},{status:403});
   const { id } = await ctx.params;
   const auth = await requireSuperadmin();
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -64,6 +59,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
+  if(!body||typeof body!=="object")return NextResponse.json({error:"Invalid JSON"},{status:400});
   const update: Record<string, unknown> = {};
   if (typeof body.is_banned === "boolean") update.is_banned = body.is_banned;
   if (body.subscription_end_date !== undefined)
@@ -81,16 +77,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   }
   let admin;
   try{admin=createAdminClient()}catch(e:any){return NextResponse.json({error:e.message},{status:500})}
-  const { error } = await admin.from("profiles").update(update as never).eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  await auth.supabase.from("audit_log").insert({
-    actor_id: auth.user.id,
-    action: typeof body.is_banned === "boolean" ? (body.is_banned ? "user.ban" : "user.unban") : "user.update",
-    target_type: "user",
-    target_id: id,
-    payload: update,
-  });
+  if(body.subscription_end_date!==undefined&&body.subscription_end_date!==null&&(typeof body.subscription_end_date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(body.subscription_end_date)))return NextResponse.json({error:"Invalid subscription date"},{status:400});
+  const {error}=await admin.rpc("update_service_admin_profile",{p_actor:auth.user.id,p_target:id,p_ban:typeof body.is_banned==="boolean"?body.is_banned:null,p_subscription:body.subscription_end_date??null,p_set_subscription:body.subscription_end_date!==undefined} as never);
+  if(error)return NextResponse.json({error:error.message},{status:400});
 
   return NextResponse.json({ ok: true });
 }

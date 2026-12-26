@@ -6,10 +6,22 @@ const checks = {
   home_equipment: "id,owner_id,next_service_date,warranty_until,archived",
   home_equipment_requests: "request_id,equipment_id,owner_id",
   home_service_records: "request_id,equipment_id,cost_pkr,service_date",
-  provider_details: "provider_id,is_verified,location_updated_at",
-  service_requests: "id,problem_description,preferred_at,service_address,started_at,updated_at",
+  provider_details: "provider_id,is_verified,location_updated_at,secondary_skills,service_radius_km",
+  service_requests: "id,problem_description,preferred_at,service_address,started_at,updated_at,booking_v3",
   service_reports: "request_id,state,revision_note,confirmed_at",
   payment_reconciliations: "transaction_id,decision,evidence_reference,reviewed_by,reviewed_at",
+  profiles: "id,deactivated_at,deactivated_by",
+  booking_cases: "id,request_id,kind,state,resolution",
+  service_request_media: "request_id,object_name,media_kind,mime_type",
+  web_push_subscriptions: "id,user_id,endpoint",
+  web_push_deliveries: "id,notification_id,subscription_id",
+  home_family_invites: "id,owner_id,expires_at",
+  home_family_members: "owner_id,member_id,access_level,state",
+  service_phone_verifications: "user_id,phone,auth_confirmed_at,verified_at",
+  service_payment_orders: "id,request_id,amount_pkr,method,status",
+  service_payment_events: "id,payment_id,provider_event_id,verified_at",
+  service_payment_cases: "id,payment_id,kind,status",
+
 };
 
 export async function verifyReleaseSchema(env = process.env, makeClient = createClient) {

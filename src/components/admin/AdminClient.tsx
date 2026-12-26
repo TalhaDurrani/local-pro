@@ -54,6 +54,7 @@ export interface AdminUser {
   district: string | null;
   nearest_landmark: string | null;
   is_banned: boolean;
+  deactivated_at?: string|null;
   subscription_end_date: string | null;
   created_at: string | null;
   last_sign_in_at: string | null;
@@ -160,13 +161,13 @@ export default function AdminClient({
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       toast({
-        title: "Delete failed",
-        description: body.error || "Unable to delete user.",
+        title: "Closure failed",
+        description: body.error || "Unable to deactivate user.",
         variant: "destructive",
       });
       return;
     }
-    toast({ title: `${u.full_name} permanently deleted` });
+    toast({ title: `${u.full_name} deactivated; records retained` });
     router.refresh();
   };
 
@@ -262,7 +263,7 @@ export default function AdminClient({
                     <td className="py-3 px-4">
                       {u.is_banned ? (
                         <span className="text-destructive font-bold text-xs flex items-center">
-                          <Ban className="w-3 h-3 mr-1" /> Banned
+                          <Ban className="w-3 h-3 mr-1" /> {u.deactivated_at?"Closed":"Banned"}
                         </span>
                       ) : (
                         <span className="text-emerald-600 text-xs flex items-center">
@@ -284,7 +285,7 @@ export default function AdminClient({
                         <Button
                           size="sm"
                           variant={u.is_banned ? "outline" : "destructive"}
-                          disabled={processingId === u.id}
+                          disabled={processingId === u.id||!!u.deactivated_at}
                           onClick={() => toggleBan(u)}
                           aria-label={u.is_banned ? "Unban" : "Ban"}
                         >
@@ -297,9 +298,9 @@ export default function AdminClient({
                         <Button
                           size="sm"
                           variant="destructive"
-                          disabled={processingId === u.id}
+                          disabled={processingId === u.id||!!u.deactivated_at||u.role==="superadmin"}
                           onClick={() => setConfirmDelete(u)}
-                          aria-label="Delete"
+                          aria-label="Deactivate account"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -343,10 +344,9 @@ export default function AdminClient({
       <AlertDialog open={!!confirmDelete} onOpenChange={(o) => !o && setConfirmDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this user permanently?</AlertDialogTitle>
+            <AlertDialogTitle>Deactivate this user?</AlertDialogTitle>
             <AlertDialogDescription>
-              <strong>{confirmDelete?.full_name}</strong> and all associated data (profile, requests,
-              reviews, transactions, notifications) will be permanently removed. This cannot be undone.
+              <strong>{confirmDelete?.full_name}</strong> will lose sign-in and future booking access. Booking, review and payment records remain. Resolve active bookings and pending payments first.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -355,7 +355,7 @@ export default function AdminClient({
               onClick={() => confirmDelete && deleteUser(confirmDelete)}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete permanently
+              Deactivate account
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -459,7 +459,7 @@ function UserDetail({ user }: { user: AdminUser }) {
       <div className="mt-6 space-y-6 text-sm">
         <Section title="Identity">
           <Row label="Role" value={user.role} />
-          <Row label="Banned" value={user.is_banned ? "Yes" : "No"} />
+          <Row label="Account status" value={user.deactivated_at?"Closed":user.is_banned?"Banned":"Active"} />
           <Row label="Joined" value={user.created_at ? new Date(user.created_at).toLocaleString() : "—"} />
           <Row
             label="Last sign-in"

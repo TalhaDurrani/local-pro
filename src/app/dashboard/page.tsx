@@ -11,6 +11,7 @@ import BookingList from "@/components/booking/BookingList";
 import BookingProgress from "@/components/booking/BookingProgress";
 import AudioHelp from "@/components/booking/AudioHelp";
 import HomeOverview from "@/components/dashboard/HomeOverview";
+import ServicePayments from "@/components/payments/ServicePayments";
 import {useServiceRequests,requestLabel} from "@/hooks/useServiceRequests";
 import {Button} from "@/components/ui/button";
 import {Card,CardContent} from "@/components/ui/card";
@@ -43,5 +44,6 @@ export default function DashboardPage(){
  {current&&<Card><CardContent className="p-4 space-y-3"><div className="flex items-center gap-3"><CalendarCheck className="h-7 w-7 text-primary"/><div className="flex-1"><p className="font-bold">{current.equipment?.name||current.provider?.full_name||tr("Active booking","جاری بکنگ")}</p><p className="text-sm text-muted-foreground">{current.problem_description||requestLabel(current)}</p></div><Button asChild variant="outline" size="sm"><Link href="/dashboard#bookings">{tr("Details","تفصیل")}</Link></Button></div><BookingProgress request={current}/></CardContent></Card>}
  <Suspense fallback={<Loader2 className="animate-spin"/>}><SeekerFeed items={model.items} onRefresh={model.refresh}/></Suspense><BookingList {...model} provider={false}/>
  </>}
+ <ServicePayments items={model.items}/>
  </main></div>
 }
