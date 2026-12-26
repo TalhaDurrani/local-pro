@@ -5,6 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import AdminOperations,{type AdminOperationData} from "@/components/admin/AdminOperations";
 import V3ExceptionCenter from "@/components/admin/V3ExceptionCenter";
 import AdminClient, { type AdminUser } from "@/components/admin/AdminClient";
+import LaunchReadiness from "@/components/admin/LaunchReadiness";
 import { ShieldAlert } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -183,6 +184,7 @@ export default async function AdminPage({
             Manage every user on the platform. Actions here are audit-logged.
           </p>
         </header>
+        <LaunchReadiness/>
         <AdminOperations data={ops}/>
         <V3ExceptionCenter/>
         <section id="users" className="scroll-mt-24 space-y-3"><h2 className="text-xl font-bold">User & provider management</h2>

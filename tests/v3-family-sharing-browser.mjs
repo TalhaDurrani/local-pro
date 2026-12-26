@@ -1,10 +1,10 @@
 // Synthetic local fixture only. No actual Supabase or live app access.
-import {chromium} from "playwright-core";
-import chromiumBin from "@sparticuz/chromium";
+import {chromium} from "playwright";
 import assert from "node:assert/strict";
 const base=process.env.PROLOCAL_LOCAL_TEST_URL||"http://127.0.0.1:9002";
 assert.match(base,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||await chromiumBin.executablePath(),headless:true,args:chromiumBin.args});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,headless:true});
+const pageErrors=[];
 const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222";
 const enc=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
 async function signed(id,email){
@@ -12,7 +12,7 @@ async function signed(id,email){
  const exp=Math.floor(Date.now()/1000)+3600;const token=enc({alg:"HS256",typ:"JWT"})+"."+enc({sub:id,role:"authenticated",aud:"authenticated",exp})+".ZmFrZQ";
  const user={id,aud:"authenticated",role:"authenticated",email,app_metadata:{provider:"email",providers:["email"]},user_metadata:{},created_at:"2026-12-25T00:00:00Z"};
  await ctx.addCookies([{name:"sb-127-auth-token",value:"base64-"+enc({access_token:token,token_type:"bearer",expires_in:3600,expires_at:exp,refresh_token:"fixture",user}),url:base}]);
- const page=await ctx.newPage();page.on("pageerror",e=>console.error("PAGE ERROR",e.message));return page;
+ const page=await ctx.newPage();page.on("pageerror",e=>{pageErrors.push(e.message);console.error("PAGE ERROR",e.message)});return page;
 }
 const wait=loc=>loc.waitFor({timeout:35000});
 try{
@@ -28,5 +28,6 @@ try{
  await member.getByLabel("Change next reminder",{exact:true}).fill("2027-01-10");await member.getByRole("button",{name:"Save reminder",exact:true}).click();await wait(member.getByText("Maintenance reminder updated.",{exact:true}));
  await owner.getByRole("button",{name:"Remove access",exact:true}).click();await wait(owner.getByText("Access removed.",{exact:true}));
  await member.getByRole("button",{name:"Refresh sharing",exact:true}).click();await wait(member.getByText("No shared homes yet.",{exact:true}));assert.equal(await member.getByText("Test AC",{exact:true}).count(),0);
+ assert.deepEqual(pageErrors,[],"Browser runtime/hydration errors must fail the release check");
  console.log("PASS: mobile browser owner invite, member consent, pending approval, caretaker maintenance update, privacy and revocation");
 } finally {await browser.close();}

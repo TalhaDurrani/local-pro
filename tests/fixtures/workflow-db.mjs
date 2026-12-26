@@ -2,7 +2,7 @@ import {PGlite} from "@electric-sql/pglite";
 import {readFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 import {setupRequestMediaFixture} from "./request-media-db.mjs";
-export async function makeDatabase({v3=false}={}){
+export async function makeDatabase({v3=false,hardening=true}={}){
 const db = new PGlite();
 const A="11111111-1111-4111-8111-111111111111", B="22222222-2222-4222-8222-222222222222", P="33333333-3333-4333-8333-333333333333", Q="44444444-4444-4444-8444-444444444444", M="55555555-5555-4555-8555-555555555555", C="66666666-6666-4666-8666-666666666666";
 
@@ -52,6 +52,7 @@ if(v3){
  for(const file of ["0008_v3_booking.sql","0009_v3_provider_matching.sql"])await db.exec(await readFile(new URL("../../supabase/migrations/"+file,import.meta.url),"utf8"));
  await setupRequestMediaFixture(db);
  for(const file of ["0011_v3_push.sql","0012_v3_family_sharing.sql","0013_v3_auth_safety.sql","0014_v3_payment_operations.sql"])await db.exec(await readFile(new URL("../../supabase/migrations/"+file,import.meta.url),"utf8"));
+ if(hardening)for(const file of ["20261226143800_production_security_boundary.sql","20261226145508_least_privilege_runtime.sql","20261226150048_platform_readiness_checks.sql"])await db.exec(await readFile(new URL("../../supabase/migrations/"+file,import.meta.url),"utf8"));
 }
 return {db,A,B,P,Q,M,C};
 }

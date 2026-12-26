@@ -1,5 +1,7 @@
 # ProLocal
 
+Current release safeguards, verification commands, and unresolved launch requirements are recorded in [Production readiness](docs/production-readiness.md). Online checkout and email/SMS provider setup are outside the current release scope. Preview deployments are intentionally blocked until an isolated staging target is approved.
+
 A Next.js 15 + Supabase marketplace that connects Pakistani service seekers with local professionals (electricians, plumbers, carpenters, etc.). Roles: `user` (seeker), `provider`, `superadmin`.
 
 ## Stack

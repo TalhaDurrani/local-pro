@@ -19,7 +19,10 @@
 
 # production
 /build
-/artifacts/v3-release.sql
+/artifacts/
+/supabase/.temp/
+/playwright-report/
+/test-results/
 
 # misc
 .DS_Store

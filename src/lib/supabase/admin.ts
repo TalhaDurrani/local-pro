@@ -14,6 +14,7 @@ export function createAdminClient() {
   if (!cached) {
     cached = createClient(url, key, {
       auth: { autoRefreshToken: false, persistSession: false },
+      global: { fetch: (input, init) => fetch(input, { ...init, redirect: "error", signal: AbortSignal.timeout(10000) }) },
     });
   }
   return cached;

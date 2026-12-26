@@ -1,5 +1,6 @@
 // Isolated PostgreSQL fixture only. No live database or customer records.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { prepareV3Release, v3Migrations } from "../scripts/prepare-v3-release.mjs";
 import { verifyReleaseSchema } from "../scripts/verify-release-schema.mjs";
 import { makeDatabase } from "./fixtures/workflow-db.mjs";
@@ -17,7 +18,7 @@ assert.match(sql, /notify pgrst, 'reload schema';/);
 
 const { db, A, P } = await makeDatabase();
 const env = { NEXT_PUBLIC_SUPABASE_URL: "https://fixture.invalid", SUPABASE_SERVICE_ROLE_KEY: "fixture-only" };
-const create = () => ({ from(table) { return { select(columns) { return { async limit(n) {
+const create = () => ({ async rpc() { return {data:(await db.query("select release_security_checks() as checks")).rows[0].checks,error:null}; }, from(table) { return { select(columns) { return { async limit(n) {
   assert.equal(n, 0);
   try {
     await db.query(`select ${columns} from public.${table} limit 0`);
@@ -50,6 +51,7 @@ try {
     grant select,insert,update,delete on storage.objects to anon,authenticated,service_role;
   `);
   await db.exec(sql);
+  await db.exec(await readFile(new URL("../supabase/migrations/20261226143800_production_security_boundary.sql",import.meta.url),"utf8"));
   assert.equal((await db.query("select count(*)::int as n from profiles")).rows[0].n, before);
   assert.equal((await db.query("select booking_v3 from service_requests")).rows[0].booking_v3, false);
   assert.deepEqual((await db.query("select secondary_skills,service_radius_km from provider_details where provider_id=$1", [P])).rows[0], { secondary_skills: [], service_radius_km: 50 });

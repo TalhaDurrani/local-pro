@@ -1,5 +1,6 @@
 // Build-time, read-only schema probe. No customer records are returned.
 import { createClient } from "@supabase/supabase-js";
+import { securityContractIsValid } from "./release-security.mjs";
 
 const checks = {
   homes: "owner_id,name",
@@ -25,6 +26,9 @@ const checks = {
 };
 
 export async function verifyReleaseSchema(env = process.env, makeClient = createClient) {
+  if (env.VERCEL_ENV === "preview") {
+    throw new Error("ProLocal preview deployment blocked: isolated staging has not been provisioned. Production database credentials must not be used by preview deployments. See docs/production-readiness.md.");
+  }
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key || key.startsWith("sb_publishable_")) {
@@ -49,6 +53,14 @@ export async function verifyReleaseSchema(env = process.env, makeClient = create
   if (missing.length) {
     throw new Error("ProLocal deployment blocked: target Supabase schema/permissions could not be verified for " + missing.join(", ") + ". 42703 means a required column is missing; PGRST205 means a table is missing from the schema cache; 42501 means insufficient permissions. Apply outstanding migrations in order and reload the schema cache. Generate the V3 SQL Editor bundle with node scripts/prepare-v3-release.mjs. See docs/v3-release.md.");
   }
+  let security;
+  try {
+    const result = await client.rpc("release_security_checks");
+    if (!result.error) security = result.data;
+  } catch { /* Fail closed below without logging provider errors. */ }
+  if (!securityContractIsValid(security)) {
+    throw new Error("ProLocal deployment blocked: database security checks failed or are unavailable. Apply the production_security_boundary migration and investigate policy/grant drift. See docs/production-readiness.md.");
+  }
   // No credential, URL, row data, or raw provider error is logged.
-  console.info("[ProLocal] Database schema probe passed.");
+  console.info("[ProLocal] Database schema and security checks passed.");
 }

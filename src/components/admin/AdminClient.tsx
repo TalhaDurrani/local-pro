@@ -42,6 +42,8 @@ import {
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabase";
+import { formatPakistanDate, formatPakistanTimestamp } from "@/lib/date-display";
+import { formatPkr } from "@/lib/home-manager";
 
 export interface AdminUser {
   id: string;
@@ -247,10 +249,10 @@ export default function AdminClient({
                       </span>
                     </td>
                     <td className="py-3 px-4 text-xs text-muted-foreground">
-                      <div>Joined {u.created_at ? new Date(u.created_at).toLocaleDateString() : "—"}</div>
+                      <div>Joined {u.created_at ? formatPakistanDate(u.created_at) : "—"}</div>
                       <div>
                         Last login{" "}
-                        {u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleDateString() : "—"}
+                        {u.last_sign_in_at ? formatPakistanDate(u.last_sign_in_at) : "—"}
                       </div>
                       {u.role === "provider" && u.provider_details && (
                         <div className="mt-1">
@@ -460,10 +462,10 @@ function UserDetail({ user }: { user: AdminUser }) {
         <Section title="Identity">
           <Row label="Role" value={user.role} />
           <Row label="Account status" value={user.deactivated_at?"Closed":user.is_banned?"Banned":"Active"} />
-          <Row label="Joined" value={user.created_at ? new Date(user.created_at).toLocaleString() : "—"} />
+          <Row label="Joined" value={user.created_at ? formatPakistanTimestamp(user.created_at) : "—"} />
           <Row
             label="Last sign-in"
-            value={user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString() : "—"}
+            value={user.last_sign_in_at ? formatPakistanTimestamp(user.last_sign_in_at) : "—"}
           />
         </Section>
         <Section title="Contact">
@@ -496,7 +498,7 @@ function UserDetail({ user }: { user: AdminUser }) {
                 <span className="capitalize">{r.status}</span>
                 <span className="text-muted-foreground truncate">{r.counterparty}</span>
                 <span className="text-xs text-muted-foreground">
-                  {new Date(r.created_at).toLocaleDateString()}
+                  {formatPakistanDate(r.created_at)}
                 </span>
               </div>
             ))
@@ -514,7 +516,7 @@ function UserDetail({ user }: { user: AdminUser }) {
                 <div className="flex justify-between">
                   <span>⭐ {r.rating}</span>
                   <span className="text-xs text-muted-foreground">
-                    {new Date(r.created_at).toLocaleDateString()}
+                    {formatPakistanDate(r.created_at)}
                   </span>
                 </div>
                 {r.comment && <p className="text-xs text-muted-foreground">{r.comment}</p>}
@@ -532,7 +534,7 @@ function UserDetail({ user }: { user: AdminUser }) {
             transactions.map((t) => (
               <div key={t.id} className="flex justify-between border-b last:border-0 py-1.5">
                 <span className="capitalize">{t.transaction_type}</span>
-                <span>Rs. {Number(t.amount).toLocaleString()}</span>
+                <span>{formatPkr(Number(t.amount))}</span>
                 <span className="text-xs text-muted-foreground">{t.status}</span>
               </div>
             ))
@@ -550,7 +552,7 @@ function UserDetail({ user }: { user: AdminUser }) {
                 <div className="flex justify-between">
                   <span className="font-medium">{a.action}</span>
                   <span className="text-xs text-muted-foreground">
-                    {new Date(a.created_at).toLocaleString()}
+                    {formatPakistanTimestamp(a.created_at)}
                   </span>
                 </div>
                 <pre className="text-[10px] text-muted-foreground whitespace-pre-wrap break-all">

@@ -36,7 +36,9 @@ export function reminderStatus(due: string | null, today = localDate()): "overdu
   return days < 0 ? "overdue" : days <= 14 ? "due-soon" : "scheduled";
 }
 export function formatPkr(value: number): string {
-  return new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", maximumFractionDigits: 2 }).format(value);
+  // CLDR versions disagree on PKR's default decimal count. Specify both bounds
+  // so SSR and newer browsers render identical text during hydration.
+  return new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 }
 export const equipmentServiceCategory: Record<EquipmentCategory, string> = {
   AC: "AC Technician", Electrical: "Electrician", "UPS / Solar": "UPS / Solar Technician",

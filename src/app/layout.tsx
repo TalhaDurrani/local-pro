@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { AppProvider } from '@/context/AppContext';
 import { Toaster } from '@/components/ui/toaster';
+import SiteFooter from '@/components/layout/SiteFooter';
 
 export const metadata: Metadata = {
   title: 'ProLocal',
@@ -19,6 +20,7 @@ export default function RootLayout({
       <body className="font-body antialiased transition-colors duration-300">
         <AppProvider>
           {children}
+          <SiteFooter />
           <Toaster />
         </AppProvider>
       </body>

@@ -1,22 +1,23 @@
 /** Test-only browser scenario; run against tests/fixtures/mock-supabase.mjs.
  * All identities, records and payment evidence are synthetic.
  */
-import {chromium} from "playwright-core";
-import chromiumBin from "@sparticuz/chromium";
+import {chromium} from "playwright";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
-const out=process.env.PROLOCAL_TEST_OUTPUT||"/tmp/prolocal-workflow-screens";
+import {formatPakistanTimestamp} from "../src/lib/date-display.ts";
+const out=process.env.PROLOCAL_TEST_OUTPUT||"artifacts/browser-tests";
 await mkdir(out,{recursive:true});
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||await chromiumBin.executablePath(),headless:true,args:chromiumBin.args.filter(arg=>arg!=="--disable-web-security")});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,headless:true});
+const pageErrors=[];
 const base="http://127.0.0.1:9002";
 const idA="11111111-1111-4111-8111-111111111111",idP="33333333-3333-4333-8333-333333333333",idM="55555555-5555-4555-8555-555555555555";
 const encode=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
 async function signed(id,email,desktop=false){
- const ctx=await browser.newContext({viewport:desktop?{width:1280,height:900}:{width:390,height:844},permissions:["geolocation"],geolocation:{latitude:31.7,longitude:74.2}});
+ const ctx=await browser.newContext({viewport:desktop?{width:1280,height:900}:{width:390,height:844},timezoneId:desktop?"America/New_York":"Asia/Karachi",permissions:["geolocation"],geolocation:{latitude:31.7,longitude:74.2}});
  const exp=Math.floor(Date.now()/1000)+3600;const token=encode({alg:"HS256",typ:"JWT"})+"."+encode({sub:id,role:"authenticated",aud:"authenticated",exp})+".ZmFrZQ";
  const u={id,aud:"authenticated",role:"authenticated",email,app_metadata:{provider:"email",providers:["email"]},user_metadata:{},created_at:"2026-12-25T00:00:00Z"};
  await ctx.addCookies([{name:"sb-127-auth-token",value:"base64-"+encode({access_token:token,token_type:"bearer",expires_in:3600,expires_at:exp,refresh_token:"fixture",user:u}),url:base}]);
- const page=await ctx.newPage();page.on("pageerror",e=>console.error("PAGE ERROR",e.message));
+ const page=await ctx.newPage();page.on("pageerror",e=>{pageErrors.push(e.message);console.error("PAGE ERROR",e.message)});
  return page;
 }
 const wait=async loc=>loc.waitFor({timeout:30000});
@@ -24,6 +25,16 @@ const go=async(page,url)=>page.goto(base+url,{waitUntil:"domcontentloaded",timeo
 const groups=[];const logGroup=name=>{groups.push(name);console.log("PASS:",name);};
 try{
  const publicPage=await browser.newPage({viewport:{width:390,height:844}});
+ publicPage.on("pageerror",error=>pageErrors.push(error.message));
+ const health=await publicPage.request.get(base+"/api/health");
+ assert.equal(health.status(),200);assert.deepEqual(await health.json(),{status:"ok"});
+ assert.equal(health.headers()["x-content-type-options"],"nosniff");
+ assert.equal(health.headers()["x-frame-options"],"DENY");
+ assert.equal((await publicPage.request.get(base+"/api/admin/readiness")).status(),401);
+ const capabilities=await (await publicPage.request.get(base+"/api/auth/capabilities")).json();
+ assert.equal(capabilities.phoneVerification,false);
+ await go(publicPage,"/privacy");await wait(publicPage.getByRole("heading",{name:"Data and privacy",exact:true}));
+ await go(publicPage,"/how-it-works");await wait(publicPage.getByRole("heading",{name:"Service, payments and help",exact:true}));
  await go(publicPage,"/");await wait(publicPage.getByRole("heading",{name:/Care for your home/}));
  assert.ok(await publicPage.getByRole("link",{name:"Log in",exact:true}).first().isVisible());
  await publicPage.getByRole("button",{name:"Plumber",exact:true}).click();
@@ -33,7 +44,17 @@ try{
  await go(publicPage,"/home");await publicPage.waitForURL("**/auth?*",{timeout:30000});
  const customer=await signed(idA,"a@test.local");
  const provider=await signed(idP,"p@test.local");
+ assert.equal((await customer.request.get(base+"/api/admin/readiness")).status(),403);
  await go(customer,"/dashboard");await wait(customer.getByRole("heading",{name:/Welcome/}));
+ await customer.getByRole("button",{name:"Notifications",exact:true}).click();
+ await wait(customer.getByRole("button",{name:"Mark all read",exact:true}));
+ await customer.getByRole("button",{name:"Mark all read",exact:true}).click();
+ await customer.getByRole("button",{name:"Mark all read",exact:true}).waitFor({state:"hidden"});
+ await customer.keyboard.press("Escape");await customer.reload();
+ await customer.getByRole("button",{name:"Notifications",exact:true}).click();
+ await wait(customer.getByText("Earlier fixture update",{exact:true}).first());
+ assert.equal(await customer.getByRole("button",{name:"Mark all read",exact:true}).count(),0,"all unread records beyond the 20-row preview were marked");
+ await customer.keyboard.press("Escape");
  await customer.getByRole("button",{name:"Urdu",exact:true}).click();await wait(customer.getByRole("heading",{name:/خوش آمدید/}));
  await customer.evaluate(()=>window.scrollTo(0,0));await customer.screenshot({path:out+"/02-customer-urdu.png"});
  await customer.getByRole("button",{name:"English",exact:true}).click();await wait(customer.getByRole("heading",{name:/Welcome/}));
@@ -53,7 +74,7 @@ try{
  await customer.getByRole("button",{name:"View profile",exact:true}).first().click();await wait(customer.getByRole("dialog"));await wait(customer.getByText("Recent reviews",{exact:true}));await customer.keyboard.press("Escape");
  await customer.getByRole("button",{name:"Book service",exact:true}).first().click();await wait(customer.getByRole("dialog"));
  await customer.getByRole("button",{name:"Water leak",exact:true}).click();
- const visit=new Date(Date.now()+10*60000);const visitLocal=new Date(visit.getTime()-visit.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ const visit=new Date(Date.now()+10*60000);const visitLocal=formatPakistanTimestamp(visit).slice(0,16).replace(" ","T");
  await customer.getByLabel("Preferred visit time (optional)",{exact:true}).fill(visitLocal);
  await customer.getByRole("button",{name:"Enter address",exact:true}).click();await customer.getByLabel("Service address",{exact:true}).fill("House 10, Example road");
  await customer.getByRole("button",{name:"Send request",exact:true}).click();await wait(customer.getByText("Request sent",{exact:true}));logGroup("Home equipment, due date, GPS/filter match, public provider review, manual address booking");
@@ -132,5 +153,6 @@ try{
  await wait(exceptions.getByText("resolved",{exact:true}));
  logGroup("Admin overview, admin provider verification and manual payment review without changing transaction status");
 
+ assert.deepEqual(pageErrors,[],"Browser runtime/hydration errors must fail the release check");
  console.log("Browser scenario groups:",groups.length);
 }finally{await browser.close();}

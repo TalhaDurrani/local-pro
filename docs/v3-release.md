@@ -1,4 +1,6 @@
 # ProLocal V3 release and production validation
+
+For the current privacy hardening, required migration follow-ups, automated checks and remaining owner/platform work, use [Production readiness](production-readiness.md). The historical release steps below do not supersede that checklist.
 V3 preserves the one English/Urdu experience for customers and technicians, and the existing admin and home tools. It adds slots and capacity guards, quote revisions, cases/replacements, multi-skill radius, private media and device drafts, push/PWA controls, consent-based family maintenance sharing, account recovery/verification and financial case records. The V2 application remains usable until migration/deployment; do not advertise or enable unverified external integrations.
 
 ## Apply in order, staging first
