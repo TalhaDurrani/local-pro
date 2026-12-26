@@ -36,15 +36,18 @@ export async function verifyReleaseSchema(env = process.env, makeClient = create
   });
   const failures = await Promise.all(Object.entries(checks).map(async ([table, columns]) => {
     try {
-      const { error } = await client.from(table).select(columns, { head: true }).limit(0);
-      return error ? table : null;
+      // GET with limit(0) still returns no rows, but preserves PostgREST's error
+      // code. HEAD discards the body, hiding missing-column/permission details.
+      const { error } = await client.from(table).select(columns).limit(0);
+      const code = /^[A-Z0-9]{4,10}$/.test(error?.code ?? "") ? error.code : "unknown";
+      return error ? `${table} (${code})` : null;
     } catch {
       return table;
     }
   }));
   const missing = failures.filter(Boolean);
   if (missing.length) {
-    throw new Error("ProLocal deployment blocked: target Supabase schema/permissions could not be verified for " + missing.join(", ") + ". Check migrations and existing credentials. See docs/two-sided-release.md.");
+    throw new Error("ProLocal deployment blocked: target Supabase schema/permissions could not be verified for " + missing.join(", ") + ". 42703 means a required column is missing; PGRST205 means a table is missing from the schema cache; 42501 means insufficient permissions. Apply outstanding migrations in order and reload the schema cache. Generate the V3 SQL Editor bundle with node scripts/prepare-v3-release.mjs. See docs/v3-release.md.");
   }
   // No credential, URL, row data, or raw provider error is logged.
   console.info("[ProLocal] Database schema probe passed.");

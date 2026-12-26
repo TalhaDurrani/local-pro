@@ -19,6 +19,7 @@
 
 # production
 /build
+/artifacts/v3-release.sql
 
 # misc
 .DS_Store
