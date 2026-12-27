@@ -39,7 +39,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import {authCallbackUrl,normalizePakistanMobile,postAuthPath,validCategory} from "@/lib/auth-flow";
+import {authCallbackUrl,normalizePakistanMobile,normalizeSignupEmail,postAuthPath,validCategory} from "@/lib/auth-flow";
+
+import WhatsAppSignupVerification, {type SignupProof} from "./WhatsAppSignupVerification";
 
 export default function AuthForm() {
   const searchParams = useSearchParams();
@@ -72,6 +74,26 @@ export default function AuthForm() {
   const [role, setRole] = useState<"seeker" | "provider">(searchParams.get("role")==="provider"?"provider":"seeker");
   const [category, setCategory] = useState(validCategory(searchParams.get("category"))||"");
   const [loading, setLoading] = useState(false);
+  const [signupGate,setSignupGate]=useState<{required:boolean;available:boolean}|null>(null);
+  const [gateRetry,setGateRetry]=useState(0);
+  const [signupProof,setSignupProof]=useState<SignupProof|null>(null);
+  const [proofVersion,setProofVersion]=useState(0);
+  const signupPhone=normalizePakistanMobile(phone),signupEmail=normalizeSignupEmail(email);
+  const signupRole=role==="provider"?"provider":"user";
+  const signupBinding=signupPhone&&signupEmail?JSON.stringify([signupPhone,signupEmail,signupRole]):null;
+  const proofMatches=!!signupBinding&&signupProof?.binding===signupBinding;
+  useEffect(()=>{
+    setSignupProof(null);
+  },[signupBinding,isLogin,forgot]);
+  useEffect(()=>{
+    if(isLogin||forgot){setSignupGate(null);return;}
+    let active=true;setSignupGate(null);
+    void fetch("/api/auth/whatsapp",{cache:"no-store"}).then(async response=>{
+      const data=response.ok?await response.json():null;
+      if(active)setSignupGate(typeof data?.required==="boolean"?{required:data.required,available:data.available===true}:{required:true,available:false});
+    }).catch(()=>{if(active)setSignupGate({required:true,available:false});});
+    return()=>{active=false;};
+  },[isLogin,forgot,gateRetry]);
 
   // Location State
   const [province, setProvince] = useState("");
@@ -223,6 +245,10 @@ export default function AuthForm() {
       }
     }
 
+    if(!isLogin && (!signupGate || (signupGate.required && (!signupGate.available || !proofMatches)))){
+      toast({title:tr("Complete WhatsApp verification first","پہلے واٹس ایپ تصدیق مکمل کریں"),variant:"destructive"});
+      return;
+    }
     setLoading(true);
     
     const cleanPhone = normalizePakistanMobile(phone);
@@ -243,6 +269,15 @@ export default function AuthForm() {
         router.replace(next);
       } else {
         if (!cleanPhone) throw new Error(t.validPhoneNumber);
+        if(signupGate?.required){
+          // Confirmation can expire while the remaining fields are filled.
+          const reply=await fetch("/api/auth/whatsapp",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"status",capability:signupProof?.capability})});
+          const result=reply.ok?await reply.json():null;
+          if(result?.status!=="verified"){
+            setSignupProof(null);setProofVersion(v=>v+1);
+            throw new Error("WhatsApp verification expired or unavailable. Please verify again.");
+          }
+        }
 
         const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
@@ -258,6 +293,7 @@ export default function AuthForm() {
               district: district.trim(),
               nearest_landmark: nearestLandmark.trim(),
               category: role === 'provider' ? category.trim() : null,
+              ...(signupGate?.required&&signupProof?{whatsapp_signup_capability:signupProof.capability}:{}),
             },
           },
         });
@@ -265,6 +301,7 @@ export default function AuthForm() {
         if (signUpError) throw signUpError;
 
         if (signUpData.user) {
+          setSignupProof(null);setProofVersion(v=>v+1);
           if (signUpData.session) {
             toast({ title: t.accountCreatedSuccessfully });
             router.refresh();
@@ -610,6 +647,12 @@ export default function AuthForm() {
             )}
           </div>
 
+          {!isLogin&&!forgot&&!confirmationPending&&(
+            signupGate===null?<p role="status" className="text-sm text-muted-foreground">{tr("Checking signup requirements…","اکاؤنٹ بنانے کی شرائط چیک ہو رہی ہیں…")}</p>:
+            signupGate.required?(signupGate.available?<WhatsAppSignupVerification key={(signupBinding||"invalid")+":"+proofVersion} phone={signupPhone} email={signupEmail} role={signupRole} binding={signupBinding} urdu={language==="ur"} onProof={setSignupProof}/>:
+            <div className="rounded-xl border border-border p-3 space-y-2"><p role="alert" className="text-sm">{tr("WhatsApp verification is temporarily unavailable. No new account can be created yet. Existing users can still log in.","واٹس ایپ تصدیق عارضی طور پر دستیاب نہیں۔ ابھی نیا اکاؤنٹ نہیں بن سکتا۔ موجودہ صارفین لاگ اِن کر سکتے ہیں۔")}</p><Button type="button" variant="outline" onClick={()=>setGateRetry(v=>v+1)}>{tr("Retry","دوبارہ کوشش کریں")}</Button></div>):null
+          )}
+
           {!forgot&&<div className={`grid grid-cols-1 ${!isLogin ? 'md:grid-cols-2' : ''} gap-4`}>
             <div className="space-y-2">
               <Label htmlFor="auth-password" className="text-foreground/70">{t.password}</Label>
@@ -700,7 +743,7 @@ export default function AuthForm() {
           <Button
             type="submit"
             className="w-full bg-accent text-accent-foreground hover:bg-accent/90 font-bold"
-            disabled={loading}
+            disabled={loading||(!isLogin&&(!signupGate||(signupGate.required&&(!signupGate.available||!proofMatches))))}
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />

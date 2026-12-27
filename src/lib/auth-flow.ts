@@ -31,3 +31,8 @@ export function authCallbackUrl(origin:string,flow:"signup"|"recovery",next:stri
  }
  return u.toString();
 }
+
+export function normalizeSignupEmail(value:string):string|null {
+ const v=value.trim();
+ return v.length>=3&&v.length<=254&&/^[!-~]+$/.test(v)&&/^[^@]+@[^@]+\.[^@]+$/.test(v)?v.toLowerCase():null;
+}

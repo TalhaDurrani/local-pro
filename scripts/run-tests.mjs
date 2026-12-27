@@ -6,6 +6,7 @@ const tests = [
   "production-security-db.mjs", "least-privilege-db.mjs", "home-manager-db.mjs", "two-sided-workflow-db.mjs",
   "v3-booking-db.mjs", "v3-provider-matching-db.mjs", "request-media-db.mjs",
   "web-push-db.mjs", "v3-family-sharing-db.mjs", "v3-auth-safety.test.mjs", "v3-payment-db.mjs",
+  "whatsapp-verification.test.mjs", "whatsapp-signup-db.mjs",
 ];
 let failed = 0;
 for (const file of tests) {

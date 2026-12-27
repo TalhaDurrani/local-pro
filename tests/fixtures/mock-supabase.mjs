@@ -3,15 +3,25 @@
  */
 import {createServer} from "node:http";
 import {makeDatabase} from "./workflow-db.mjs";
+import {readFile} from "node:fs/promises";
 const {db,A,B,P,Q,M}=await makeDatabase({v3:true});
 const ids=new Set([A,B,P,Q,M]);
 await db.query("update provider_details set is_verified=true where provider_id=$1",[P]);
 await db.exec("grant all on all tables in schema public to service_role");
+// Local synthetic webhook test only. Never enabled for ordinary browser scenarios.
+if(process.env.TEST_WHATSAPP_SIGNUP_GATE==="1"){
+ await db.exec("create role supabase_auth_admin");
+ await db.exec(await readFile(new URL("../../supabase/migrations/20261227173000_whatsapp_signup_verification.sql",import.meta.url),"utf8"));
+ await db.exec("update whatsapp_signup_settings set required=true,waba_id='123',business_phone_id='456'");
+}
 await db.query("insert into transactions(sender_id,receiver_id,amount,transaction_type,status) values($1,$2,1200,'service','pending')",[A,P]); // fixture seed; admin RPC tested separately
 await db.query("insert into notifications(user_id,kind,title,body) select $1,'fixture','Earlier fixture update','Synthetic notice' from generate_series(1,25)",[A]);
 const authUsers=new Map([[A,"a"],[B,"b"],[P,"p"],[Q,"q"],[M,"m"]].map(([id,n])=>[id,{id,aud:"authenticated",role:"authenticated",email:n+"@test.local",app_metadata:{provider:"email",providers:["email"]},user_metadata:{},created_at:"2026-12-25T00:00:00Z"}]));
 const RPC={
  release_security_checks:[],platform_readiness_checks:[],
+ whatsapp_signup_gate_status:["p_waba_id","p_business_phone_id"],issue_whatsapp_signup_challenge:["p_phone","p_email","p_role","p_challenge_digest","p_capability_digest","p_waba_id","p_business_phone_id"],
+ consume_whatsapp_contact_challenge:["p_digest","p_sender_phone","p_waba_id","p_business_phone_id","p_event_digest","p_sent_at"],
+ whatsapp_signup_challenge_status:["p_capability_digest","p_waba_id","p_business_phone_id"],
  my_service_requests:[],search_service_providers:["p_city","p_category","p_query","p_lat","p_lng","p_online_only","p_verified_only","p_sort"],
  get_public_provider:["p_provider_id"],set_provider_service_location:["p_lat","p_lng"],
  request_service:["p_provider_id","p_equipment_id","p_lat","p_lng","p_problem_description","p_preferred_at","p_service_address"],

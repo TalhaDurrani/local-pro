@@ -9,6 +9,7 @@ const env={...process.env,
  SUPABASE_SERVICE_ROLE_KEY:"fixture_admin_key",
  PROLOCAL_SCHEMA_READY:"0014",NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
  WEB_PUSH_PUBLIC_KEY:"",WEB_PUSH_PRIVATE_KEY:"",WEB_PUSH_SUBJECT:"",CRON_SECRET:"",
+ WHATSAPP_VERIFICATION_ENABLED:"false",TEST_WHATSAPP_SIGNUP_GATE:"0",
 };
 delete env.VERCEL;delete env.VERCEL_ENV;
 const children=new Set();
