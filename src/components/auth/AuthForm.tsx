@@ -303,12 +303,12 @@ export default function AuthForm() {
     <Card className="w-full max-w-xl glass border-border shadow-xl">
       <CardHeader className="items-center text-center space-y-3">
         <Image
-          src="/Pro-local.png"
-          alt="ProLocal logo"
-          width={64}
-          height={64}
+          src="/fixcub-logo.png"
+          alt="FixCub logo"
+          width={2170}
+          height={725}
           priority
-          className="h-16 w-16 object-contain"
+          className="h-16 w-auto max-w-[220px] object-contain dark:bg-white dark:rounded-lg"
         />
         <CardTitle className="text-2xl text-foreground font-headline">
           {forgot?tr("Reset your password","پاس ورڈ بحال کریں"):isLogin ? t.welcomeBackTitle : t.joinProLocal}

@@ -54,14 +54,13 @@ export default function Navbar() {
           className="flex items-center justify-start gap-1.5 text-xl sm:text-2xl font-bold tracking-tighter text-foreground"
         >
           <Image
-            src="/Pro-local.png"
-            alt="ProLocal logo"
-            width={36}
-            height={36}
+            src="/fixcub-logo.png"
+            alt="FixCub logo"
+            width={2170}
+            height={725}
             priority
-            className="h-9 w-9 object-contain"
+            className="h-10 w-auto max-w-[116px] sm:max-w-[150px] object-contain dark:bg-white dark:rounded-lg"
           />
-          <span>ProLocal</span>
         </Link>
         <div className="hidden md:flex items-center gap-4">
           {user && (
